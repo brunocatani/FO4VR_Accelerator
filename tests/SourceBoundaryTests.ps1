@@ -48,7 +48,12 @@ Require-Text $addresses '3FF7FF339409CCC335E62811196A1570' 'the exact verified e
 Require-Text $addresses 'FRAME_BOUNDARY_CALL_RVA = 0x0D8405E' 'frame hook RVA drift requires a fresh binary audit'
 Require-Text $addresses 'D3D11_DEVICE_GLOBAL_RVA = 0x60F3CF0' 'device global drift requires a fresh binary audit'
 Require-Text $addresses 'D3D11_IMMEDIATE_CONTEXT_GLOBAL_RVA = 0x60F3D08' 'context global drift requires a fresh binary audit'
-Require-Text $plugin 'RUNTIME_VR_1_2_72' 'exact RVAs require an exact runtime gate'
+Require-Text $plugin 'REL::Module::get().version()' 'the executable file version, not F4SEVR compatibility metadata, must gate exact RVAs'
+Require-Text $plugin 'executableVersion != F4SE::RUNTIME_VR_1_2_72' 'the loaded Fallout4VR executable must be version-gated'
+Require-Text $plugin 'const auto requiredRuntime = F4SE::RUNTIME_LATEST_VR' 'new plugins must retain the proven ROCK-stack F4SEVR minimum-query contract'
+Require-Text $plugin 'f4seCompatibilityVersion < requiredRuntime' 'the loader compatibility check must use the proven minimum form rather than invalid cross-domain equality'
+Require-Text $plugin 'F4SE::RUNTIME_1_10_138' 'F4SEVR 0.6.21 reports its legacy compatibility runtime through QueryInterface'
+Reject-Text $plugin 'RuntimeVersion() != F4SE::RUNTIME_VR_1_2_72' 'F4SEVR RuntimeVersion is 1.10.138.0 and is not the Fallout4VR.exe file-version domain'
 Require-Text $writer 'QUEUE_CAPACITY = 1024' 'trace transport must remain bounded'
 
 Write-Output 'FO4VR Accelerator source-boundary tests passed.'

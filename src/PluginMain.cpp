@@ -89,9 +89,35 @@ extern "C" DLLEXPORT bool F4SEAPI F4SEPlugin_Query(const F4SE::QueryInterface* f
             logger::critical("FO4VR Accelerator: Fallout 4 VR is required.");
             return false;
         }
-        if (f4se->RuntimeVersion() != F4SE::RUNTIME_VR_1_2_72) {
-            logger::critical("FO4VR Accelerator: exact runtime 1.2.72.0 required; found {}.", f4se->RuntimeVersion().string());
+
+        // Use the proven ROCK-stack F4SEVR query contract. F4SEVR 0.6.21
+        // reports 1.10.138.0 here, so equality with the VR executable version
+        // is invalid; the minimum form also remains compatible with loaders
+        // that report the native 1.2.72.0 value.
+        const auto requiredRuntime = F4SE::RUNTIME_LATEST_VR;
+        const auto f4seCompatibilityVersion = f4se->RuntimeVersion();
+        if (f4seCompatibilityVersion < requiredRuntime) {
+            logger::critical("FO4VR Accelerator: unsupported F4SEVR compatibility runtime {} (need >= {}).",
+                f4seCompatibilityVersion.string(), requiredRuntime.string());
             return false;
+        }
+
+        const auto executableVersion = REL::Module::get().version();
+        if (executableVersion != F4SE::RUNTIME_VR_1_2_72) {
+            logger::critical("FO4VR Accelerator: Fallout4VR.exe 1.2.72.0 required; executable reports {}.", executableVersion.string());
+            return false;
+        }
+
+        // F4SEVR 0.6.21 deliberately exposes its legacy build-time compatibility
+        // value (1.10.138.0) through QueryInterface::RuntimeVersion(), even though
+        // the loaded Fallout4VR.exe file version is 1.2.72.0. These are different
+        // version domains; RVA safety is enforced by the executable version above
+        // and by live opcode/signature checks before the hook is written.
+        if (f4seCompatibilityVersion == F4SE::RUNTIME_1_10_138) {
+            logger::info("FO4VR Accelerator: canonical F4SEVR compatibility runtime {}.", f4seCompatibilityVersion.string());
+        } else {
+            logger::warn("FO4VR Accelerator: unexpected F4SEVR compatibility runtime {}; continuing under executable/signature gates.",
+                f4seCompatibilityVersion.string());
         }
 
         logger::info("FO4VR Accelerator: query passed for Fallout4VR.exe 1.2.72.0.");
