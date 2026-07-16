@@ -11,6 +11,14 @@ namespace accelerator::runtime
             return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
                 std::chrono::steady_clock::now().time_since_epoch()).count());
         }
+
+        void logTraceWriterFailure(const std::string_view operation) noexcept
+        {
+            try {
+                logger::critical("FO4VR Accelerator: trace {} failed; telemetry disabled for this process.", operation);
+            } catch (...) {
+            }
+        }
     }
 
     AcceleratorRuntime::AcceleratorRuntime() noexcept :
@@ -28,7 +36,7 @@ namespace accelerator::runtime
         if (_running) {
             return true;
         }
-        if (!_writer.start(tracePath)) {
+        if (!_writer.start(tracePath, logTraceWriterFailure)) {
             return false;
         }
 

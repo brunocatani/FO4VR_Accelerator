@@ -12,6 +12,7 @@
 #include <fstream>
 #include <memory>
 #include <mutex>
+#include <string_view>
 #include <thread>
 
 namespace accelerator::trace
@@ -19,13 +20,15 @@ namespace accelerator::trace
     class TraceWriter
     {
     public:
+        using FailureCallback = void (*)(std::string_view operation) noexcept;
+
         TraceWriter() = default;
         ~TraceWriter();
 
         TraceWriter(const TraceWriter&) = delete;
         TraceWriter& operator=(const TraceWriter&) = delete;
 
-        [[nodiscard]] bool start(const std::filesystem::path& path) noexcept;
+        [[nodiscard]] bool start(const std::filesystem::path& path, FailureCallback failureCallback = nullptr) noexcept;
         void stop() noexcept;
         [[nodiscard]] bool submit(TraceRecord record) noexcept;
         [[nodiscard]] bool submitBatch(TraceBatch batch) noexcept;
@@ -39,6 +42,7 @@ namespace accelerator::trace
         void drain() noexcept;
         void writeRecord(const TraceRecord& record) noexcept;
         void flushIfDue(bool force) noexcept;
+        void recordRuntimeWriteFailure(std::string_view operation) noexcept;
 
         static constexpr std::size_t QUEUE_CAPACITY = 64;
         static constexpr std::size_t OUTPUT_BUFFER_SIZE = 256 * 1024;
@@ -59,6 +63,7 @@ namespace accelerator::trace
         std::atomic<std::uint64_t> _droppedPending{};
         std::atomic<std::uint64_t> _droppedTotal{};
         std::chrono::steady_clock::time_point _nextFlush{};
+        FailureCallback _failureCallback{};
         bool _dirty{};
     };
 }

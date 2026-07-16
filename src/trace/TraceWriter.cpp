@@ -40,7 +40,7 @@ namespace accelerator::trace
         stop();
     }
 
-    bool TraceWriter::start(const std::filesystem::path& path) noexcept
+    bool TraceWriter::start(const std::filesystem::path& path, const FailureCallback failureCallback) noexcept
     {
         if (_running.load(std::memory_order_acquire)) {
             return true;
@@ -67,6 +67,7 @@ namespace accelerator::trace
             return false;
         }
 
+        _failureCallback = failureCallback;
         _runId = static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
             std::chrono::system_clock::now().time_since_epoch()).count());
         _writeFailed.store(false, std::memory_order_release);
@@ -83,6 +84,7 @@ namespace accelerator::trace
             _writeFailed.store(true, std::memory_order_release);
             _output.close();
             _queue.reset();
+            _failureCallback = nullptr;
             return false;
         }
         return true;
@@ -106,6 +108,7 @@ namespace accelerator::trace
             _output.close();
         }
         _queue.reset();
+        _failureCallback = nullptr;
     }
 
     bool TraceWriter::submit(TraceRecord record) noexcept
@@ -119,7 +122,8 @@ namespace accelerator::trace
 
     bool TraceWriter::submitBatch(TraceBatch batch) noexcept
     {
-        if (!_running.load(std::memory_order_acquire) || !_queue || batch.empty() || batch.count > batch.records.size()) {
+        if (!_running.load(std::memory_order_acquire) || _writeFailed.load(std::memory_order_acquire) ||
+            !_queue || batch.empty() || batch.count > batch.records.size()) {
             return false;
         }
 
@@ -192,12 +196,12 @@ namespace accelerator::trace
             const auto line = toJsonLine(record);
             _output.write(line.data(), static_cast<std::streamsize>(line.size()));
             if (!_output.good()) {
-                _writeFailed.store(true, std::memory_order_release);
+                recordRuntimeWriteFailure("write");
             } else {
                 _dirty = true;
             }
         } catch (...) {
-            _writeFailed.store(true, std::memory_order_release);
+            recordRuntimeWriteFailure("write");
         }
     }
 
@@ -215,13 +219,28 @@ namespace accelerator::trace
         try {
             _output.flush();
             if (!_output.good()) {
-                _writeFailed.store(true, std::memory_order_release);
+                recordRuntimeWriteFailure("flush");
             } else {
                 _dirty = false;
             }
         } catch (...) {
-            _writeFailed.store(true, std::memory_order_release);
+            recordRuntimeWriteFailure("flush");
         }
         _nextFlush = now + FLUSH_INTERVAL;
+    }
+
+    void TraceWriter::recordRuntimeWriteFailure(const std::string_view operation) noexcept
+    {
+        if (_writeFailed.exchange(true, std::memory_order_acq_rel)) {
+            return;
+        }
+
+        // The trace stream cannot report its own failure. Emit exactly one
+        // out-of-band diagnostic from the background writer thread. Producer
+        // submissions observe the sticky flag and return without queueing,
+        // notifying, formatting, or attempting more trace I/O.
+        if (_failureCallback) {
+            _failureCallback(operation);
+        }
     }
 }

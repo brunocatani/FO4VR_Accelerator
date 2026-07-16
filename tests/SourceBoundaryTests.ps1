@@ -29,6 +29,7 @@ $frameProfiler = Read-ProjectFile 'src/profiler/FrameProfiler.cpp'
 $scenarioState = Read-ProjectFile 'src/profiler/ScenarioState.h'
 $traceRecord = Read-ProjectFile 'src/trace/TraceRecord.h'
 $writerImpl = Read-ProjectFile 'src/trace/TraceWriter.cpp'
+$runtimeImpl = Read-ProjectFile 'src/runtime/AcceleratorRuntime.cpp'
 $d3d = Read-ProjectFile 'src/d3d/D3D11CapabilityProbe.cpp'
 $addresses = Read-ProjectFile 'src/runtime/VerifiedAddresses.h'
 $plugin = Read-ProjectFile 'src/PluginMain.cpp'
@@ -193,6 +194,15 @@ Require-Text $writer 'FLUSH_INTERVAL = std::chrono::seconds(2)' 'trace durabilit
 Require-Text $writerImpl '_pending.exchange(true, std::memory_order_acq_rel)' 'producer notifications must be coalesced without waiting'
 Require-Text $writerImpl 'THREAD_MODE_BACKGROUND_BEGIN' 'the trace worker must request Windows background CPU and I/O scheduling'
 Require-Text $writerImpl 'pubsetbuf(_outputBuffer.data()' 'the stream buffer must be installed before runtime trace writes'
+Require-Text $writerImpl '_writeFailed.exchange(true, std::memory_order_acq_rel)' 'runtime trace failure must be reported only once'
+Require-Text $writerImpl '_failureCallback(operation)' 'the reusable writer must report a runtime stream failure through its non-owning callback'
+Require-Text $runtimeImpl 'telemetry disabled for this process' 'a failed trace stream must produce one out-of-band background diagnostic'
+Require-Text $runtimeImpl '_writer.start(tracePath, logTraceWriterFailure)' 'the production runtime must connect trace failure to its ordinary logger'
+$submitBatchBody = [regex]::Match($writerImpl, '(?s)bool TraceWriter::submitBatch\(TraceBatch batch\) noexcept\s*\{.*?(?=\n\s*void TraceWriter::run)')
+if (-not $submitBatchBody.Success) {
+    throw 'Could not isolate TraceWriter::submitBatch for failure-policy validation.'
+}
+Require-Text $submitBatchBody.Value '_writeFailed.load(std::memory_order_acquire)' 'producers must stop queueing and notifying after a runtime trace failure'
 $drainBody = [regex]::Match($writerImpl, '(?s)void TraceWriter::drain\(\) noexcept\s*\{.*?(?=\n\s*void TraceWriter::writeRecord)')
 if (-not $drainBody.Success) {
     throw 'Could not isolate TraceWriter::drain for flush-policy validation.'
