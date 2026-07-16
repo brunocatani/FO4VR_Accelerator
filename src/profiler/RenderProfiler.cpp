@@ -57,6 +57,7 @@ namespace accelerator::profiler
             metric.reset();
         }
         _counters.fill(0);
+        _reportPublicationOverhead.reset();
         _reportStart = {};
         _reportFirstFrame = 1;
         _hasReportStart = false;
@@ -153,8 +154,9 @@ namespace accelerator::profiler
     void RenderProfiler::publishWindow(const std::chrono::steady_clock::time_point completedAt,
         const std::uint64_t frameCount) noexcept
     {
-        static_assert(BOUNDARY_COUNT + COUNTER_COUNT <= trace::TRACE_BATCH_CAPACITY);
+        static_assert(BOUNDARY_COUNT + COUNTER_COUNT + 1 <= trace::TRACE_BATCH_CAPACITY);
 
+        const auto publicationStart = std::chrono::steady_clock::now();
         const auto scenario = _scenario.snapshot();
         const auto steadyNanoseconds = static_cast<std::uint64_t>(
             std::chrono::duration_cast<std::chrono::nanoseconds>(completedAt.time_since_epoch()).count());
@@ -170,8 +172,15 @@ namespace accelerator::profiler
             appendCounter(batch, counterName(boundary), std::exchange(_counters[counterIndex], 0), scenario,
                 steadyNanoseconds);
         }
+        appendMetric(batch, "render_report_publication_overhead", _reportPublicationOverhead.snapshotAndReset(), scenario,
+            steadyNanoseconds, _reportFirstFrame, frameCount);
         if (!batch.empty()) {
             (void)_writer.submitBatch(std::move(batch));
+        }
+        const auto publicationNanoseconds = std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now() - publicationStart).count();
+        if (publicationNanoseconds >= 0) {
+            _reportPublicationOverhead.add(static_cast<std::uint64_t>(publicationNanoseconds));
         }
 
         _reportStart = completedAt;

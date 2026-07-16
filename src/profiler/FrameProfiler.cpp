@@ -36,14 +36,22 @@ namespace accelerator::profiler
             return;
         }
 
+        const auto publicationStart = std::chrono::steady_clock::now();
         const auto scenario = _scenario.snapshot();
         const auto steadyNanoseconds = static_cast<std::uint64_t>(
             std::chrono::duration_cast<std::chrono::nanoseconds>(_previousBoundary.time_since_epoch()).count());
         trace::TraceBatch batch{};
         appendMetric(batch, "frame_boundary_cadence", _frameCadence.snapshotAndReset(), scenario, steadyNanoseconds, _reportFirstFrame, _frameCount);
         appendMetric(batch, "accelerator_hook_overhead", _hookOverhead.snapshotAndReset(), scenario, steadyNanoseconds, _reportFirstFrame, _frameCount);
+        appendMetric(batch, "frame_report_publication_overhead", _reportPublicationOverhead.snapshotAndReset(), scenario, steadyNanoseconds,
+            _reportFirstFrame, _frameCount);
         if (!batch.empty()) {
             (void)_writer.submitBatch(std::move(batch));
+        }
+        const auto publicationNanoseconds = std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now() - publicationStart).count();
+        if (publicationNanoseconds >= 0) {
+            _reportPublicationOverhead.add(static_cast<std::uint64_t>(publicationNanoseconds));
         }
         _reportStart = _previousBoundary;
         _reportFirstFrame = _frameCount + 1;
@@ -54,6 +62,7 @@ namespace accelerator::profiler
     {
         _frameCadence.reset();
         _hookOverhead.reset();
+        _reportPublicationOverhead.reset();
         _hasPreviousBoundary = false;
         _reportDue = false;
         _reportFirstFrame = _frameCount + 1;

@@ -195,17 +195,23 @@ namespace
         profiler.completeFrameBoundary(6);
         profiler.onFrameBoundary(start + std::chrono::seconds(1));
         profiler.completeFrameBoundary(7);
+        profiler.onFrameBoundary(start + std::chrono::milliseconds(1500));
+        profiler.completeFrameBoundary(8);
+        profiler.onFrameBoundary(start + std::chrono::seconds(2));
+        profiler.completeFrameBoundary(9);
         profilerWriter.stop();
 
         const auto profilerOutput = readFile(profilerPath);
         const auto cadenceLine = lineContaining(profilerOutput, "\"name\":\"frame_boundary_cadence\"");
         const auto overheadLine = lineContaining(profilerOutput, "\"name\":\"accelerator_hook_overhead\"");
+        const auto publicationLine = lineContaining(profilerOutput, "\"name\":\"frame_report_publication_overhead\"");
         CHECK(!cadenceLine.empty());
         CHECK(cadenceLine.find("\"frame_first\":1") != std::string_view::npos);
         CHECK(cadenceLine.find("\"frame_last\":3") != std::string_view::npos);
         CHECK(cadenceLine.find("\"count\":2") != std::string_view::npos);
         CHECK(overheadLine.find("\"count\":3") != std::string_view::npos);
         CHECK(overheadLine.find("\"total_ns\":18") != std::string_view::npos);
+        CHECK(publicationLine.find("\"count\":1") != std::string_view::npos);
         std::filesystem::remove(profilerPath, removeError);
     }
 
@@ -377,6 +383,7 @@ namespace
         profiler.record(Boundary::kSubmissionBarrier, 6, start + std::chrono::seconds(1), 3);
         profiler.record(Boundary::kPrimarySceneBody, 13, start + std::chrono::seconds(1), 3);
         profiler.record(Boundary::kPrimaryRenderGroup, 30, start + std::chrono::seconds(1), 3);
+        profiler.record(Boundary::kPrimaryRenderGroup, 31, start + std::chrono::seconds(2), 4);
         writer.stop();
 
         const auto output = readFile(path);
@@ -416,6 +423,7 @@ namespace
         const auto producer4 = lineContaining(output, "\"name\":\"render_producer_group_4_total\"");
         const auto producer5 = lineContaining(output, "\"name\":\"render_producer_group_5_total\"");
         const auto barrier = lineContaining(output, "\"name\":\"render_submission_barrier_wait\"");
+        const auto publicationOverhead = lineContaining(output, "\"name\":\"render_report_publication_overhead\"");
         CHECK(outer.find("\"frame_first\":1") != std::string_view::npos);
         CHECK(outer.find("\"frame_last\":3") != std::string_view::npos);
         CHECK(outer.find("\"count\":3") != std::string_view::npos);
@@ -462,6 +470,7 @@ namespace
         CHECK(barrier.find("\"count\":3") != std::string_view::npos);
         CHECK(barrier.find("\"total_ns\":15") != std::string_view::npos);
         CHECK(barrier.find("\"scenario\":\"loaded-save-1\"") != std::string_view::npos);
+        CHECK(publicationOverhead.find("\"count\":1") != std::string_view::npos);
         std::filesystem::remove(path, removeError);
     }
 

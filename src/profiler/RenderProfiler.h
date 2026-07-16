@@ -101,6 +101,7 @@ namespace accelerator::profiler
         ScenarioState& _scenario;
         std::array<MetricAccumulator, BOUNDARY_COUNT> _metrics{};
         std::array<std::uint64_t, COUNTER_COUNT> _counters{};
+        MetricAccumulator _reportPublicationOverhead;
         std::chrono::steady_clock::time_point _reportStart{};
         std::uint64_t _reportFirstFrame{ 1 };
         bool _hasReportStart{};

@@ -36,6 +36,7 @@ namespace accelerator::profiler
         ScenarioState& _scenario;
         MetricAccumulator _frameCadence;
         MetricAccumulator _hookOverhead;
+        MetricAccumulator _reportPublicationOverhead;
         std::chrono::steady_clock::time_point _previousBoundary{};
         std::chrono::steady_clock::time_point _reportStart{};
         std::uint64_t _frameCount{};
