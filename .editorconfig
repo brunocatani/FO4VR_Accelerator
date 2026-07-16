@@ -1,0 +1,13 @@
+[*]
+charset = utf-8
+end_of_line = native
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{c,cmake,cpp,cxx,h,hpp,hxx}]
+indent_style = space
+indent_size = 4
+
+[*.json]
+indent_style = space
+indent_size = 2

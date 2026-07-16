@@ -1,0 +1,318 @@
+#include "hooks/HookValidation.h"
+#include "profiler/MetricAccumulator.h"
+#include "profiler/FrameProfiler.h"
+#include "profiler/ScenarioState.h"
+#include "trace/BoundedMpscQueue.h"
+#include "trace/TraceJson.h"
+#include "trace/TraceRecord.h"
+#include "trace/TraceWriter.h"
+
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace
+{
+    int failures{};
+
+#define CHECK(expression)                                                                                                                             \
+    do {                                                                                                                                              \
+        if (!(expression)) {                                                                                                                          \
+            std::cerr << __FILE__ << ':' << __LINE__ << ": CHECK failed: " #expression "\n";                                                       \
+            ++failures;                                                                                                                               \
+        }                                                                                                                                             \
+    } while (false)
+
+    std::filesystem::path uniqueTracePath(const std::string_view label)
+    {
+        const auto nonce = std::chrono::system_clock::now().time_since_epoch().count();
+        return std::filesystem::temp_directory_path() /
+               ("fo4vr-accelerator-" + std::string(label) + '-' + std::to_string(nonce) + ".jsonl");
+    }
+
+    std::string readFile(const std::filesystem::path& path)
+    {
+        std::ifstream input(path, std::ios::binary);
+        return { std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>() };
+    }
+
+    std::string_view lineContaining(const std::string_view content, const std::string_view needle)
+    {
+        const auto position = content.find(needle);
+        if (position == std::string_view::npos) {
+            return {};
+        }
+        const auto start = content.rfind('\n', position);
+        const auto end = content.find('\n', position);
+        const auto lineStart = start == std::string_view::npos ? 0 : start + 1;
+        const auto lineEnd = end == std::string_view::npos ? content.size() : end;
+        return content.substr(lineStart, lineEnd - lineStart);
+    }
+
+    void testFixedTextAndJson()
+    {
+        accelerator::trace::FixedText text;
+        text.assign(std::string(100, 'x'));
+        CHECK(text.view().size() == accelerator::trace::TEXT_CAPACITY - 1);
+        CHECK(text.view() == std::string(accelerator::trace::TEXT_CAPACITY - 1, 'x'));
+
+        CHECK(accelerator::trace::escapeJson("quote\" slash\\ line\n tab\t") == "quote\\\" slash\\\\ line\\n tab\\t");
+        const std::string control(1, '\x01');
+        CHECK(accelerator::trace::escapeJson(control) == "\\u0001");
+
+        accelerator::trace::TraceRecord metric{};
+        metric.kind = accelerator::trace::RecordKind::kMetric;
+        metric.runId = 99;
+        metric.sequence = 7;
+        metric.scenarioEpoch = 2;
+        metric.scenario.assign("loaded-save-1");
+        metric.name.assign("frame_boundary_cadence");
+        metric.detail.assign("nanoseconds");
+        metric.frameFirst = 10;
+        metric.frameLast = 20;
+        metric.count = 11;
+        metric.totalNanoseconds = 123;
+        metric.minimumNanoseconds = 4;
+        metric.maximumNanoseconds = 20;
+        const auto metricJson = accelerator::trace::toJsonLine(metric);
+        CHECK(metricJson.find("\"schema\":1") != std::string::npos);
+        CHECK(metricJson.find("\"run_id\":99") != std::string::npos);
+        CHECK(metricJson.find("\"kind\":\"metric\"") != std::string::npos);
+        CHECK(metricJson.find("\"frame_first\":10") != std::string::npos);
+        CHECK(metricJson.find("\"count\":11") != std::string::npos);
+        CHECK(metricJson.ends_with("}\n"));
+
+        accelerator::trace::TraceRecord diagnostic{};
+        diagnostic.kind = accelerator::trace::RecordKind::kDiagnostic;
+        diagnostic.name.assign("trace_queue_overflow");
+        diagnostic.count = 9;
+        const auto diagnosticJson = accelerator::trace::toJsonLine(diagnostic);
+        CHECK(diagnosticJson.find("\"count\":9") != std::string::npos);
+        CHECK(diagnosticJson.find("\"frame_first\"") == std::string::npos);
+    }
+
+    void testScenarioAndMetrics()
+    {
+        accelerator::profiler::ScenarioState scenario;
+        CHECK(scenario.snapshot().epoch == 0);
+        CHECK(scenario.snapshot().name.view() == "plugin-load");
+        const auto first = scenario.set("main-menu");
+        CHECK(first.epoch == 1);
+        CHECK(first.name.view() == "main-menu");
+        const auto second = scenario.set("loaded-save-1");
+        CHECK(second.epoch == 2);
+        CHECK(scenario.snapshot().name.view() == "loaded-save-1");
+
+        accelerator::profiler::MetricAccumulator accumulator;
+        accumulator.add(8);
+        accumulator.add(3);
+        accumulator.add(12);
+        const auto values = accumulator.snapshotAndReset();
+        CHECK(values.count == 3);
+        CHECK(values.totalNanoseconds == 23);
+        CHECK(values.minimumNanoseconds == 3);
+        CHECK(values.maximumNanoseconds == 12);
+        const auto empty = accumulator.snapshotAndReset();
+        CHECK(empty.count == 0);
+        CHECK(empty.minimumNanoseconds == 0);
+    }
+
+    void testTraceWriterAndFrameAggregation()
+    {
+        const auto path = uniqueTracePath("writer");
+        std::error_code removeError;
+        std::filesystem::remove(path, removeError);
+
+        accelerator::trace::TraceWriter writer;
+        CHECK(writer.start(path));
+        accelerator::trace::TraceRecord first{};
+        first.kind = accelerator::trace::RecordKind::kLifecycle;
+        first.name.assign("first");
+        accelerator::trace::TraceRecord second{};
+        second.kind = accelerator::trace::RecordKind::kDiagnostic;
+        second.name.assign("second");
+        CHECK(writer.submit(first));
+        CHECK(writer.submit(second));
+        writer.stop();
+        CHECK(!writer.running());
+        CHECK(!writer.writeFailed());
+        CHECK(!writer.submit(first));
+
+        const auto writerOutput = readFile(path);
+        CHECK(writerOutput.find("\"run_id\":0") == std::string::npos);
+        CHECK(writerOutput.find("\"sequence\":1") != std::string::npos);
+        CHECK(writerOutput.find("\"sequence\":2") != std::string::npos);
+        CHECK(writerOutput.find("\"name\":\"first\"") < writerOutput.find("\"name\":\"second\""));
+        std::filesystem::remove(path, removeError);
+
+        const auto profilerPath = uniqueTracePath("profiler");
+        std::filesystem::remove(profilerPath, removeError);
+        accelerator::trace::TraceWriter profilerWriter;
+        CHECK(profilerWriter.start(profilerPath));
+        accelerator::profiler::ScenarioState scenario;
+        accelerator::profiler::FrameProfiler profiler(profilerWriter, scenario);
+        const auto start = std::chrono::steady_clock::time_point(std::chrono::seconds(10));
+        profiler.onFrameBoundary(start);
+        profiler.completeFrameBoundary(5);
+        profiler.onFrameBoundary(start + std::chrono::milliseconds(500));
+        profiler.completeFrameBoundary(6);
+        profiler.onFrameBoundary(start + std::chrono::seconds(1));
+        profiler.completeFrameBoundary(7);
+        profilerWriter.stop();
+
+        const auto profilerOutput = readFile(profilerPath);
+        const auto cadenceLine = lineContaining(profilerOutput, "\"name\":\"frame_boundary_cadence\"");
+        const auto overheadLine = lineContaining(profilerOutput, "\"name\":\"accelerator_hook_overhead\"");
+        CHECK(!cadenceLine.empty());
+        CHECK(cadenceLine.find("\"frame_first\":1") != std::string_view::npos);
+        CHECK(cadenceLine.find("\"frame_last\":3") != std::string_view::npos);
+        CHECK(cadenceLine.find("\"count\":2") != std::string_view::npos);
+        CHECK(overheadLine.find("\"count\":3") != std::string_view::npos);
+        CHECK(overheadLine.find("\"total_ns\":18") != std::string_view::npos);
+        std::filesystem::remove(profilerPath, removeError);
+    }
+
+    void testHookValidation()
+    {
+        constexpr std::uintptr_t callsite = 0x1000;
+        constexpr std::uintptr_t vanillaTarget = 0x2000;
+        constexpr std::array<std::uint8_t, 4> suffix{ 0x48, 0x8B, 0x01, 0x90 };
+        constexpr std::array<std::uint8_t, 3> targetPrefix{ 0x40, 0x53, 0x48 };
+        std::array<std::uint8_t, 5 + suffix.size()> callBytes{};
+        callBytes[0] = 0xE8;
+        const auto displacement = static_cast<std::int32_t>(vanillaTarget - (callsite + 5));
+        std::memcpy(callBytes.data() + 1, &displacement, sizeof(displacement));
+        std::copy(suffix.begin(), suffix.end(), callBytes.begin() + 5);
+
+        auto inspection = accelerator::hooks::inspectRelativeCall(callsite, std::span<const std::uint8_t>(callBytes), suffix,
+            vanillaTarget, std::span<const std::uint8_t>(targetPrefix), targetPrefix, true);
+        CHECK(inspection.verdict == accelerator::hooks::CallsiteVerdict::kVanilla);
+        CHECK(inspection.currentTarget == vanillaTarget);
+        CHECK(inspection.accepted());
+
+        constexpr std::uintptr_t existingHook = 0x3000;
+        const auto existingDisplacement = static_cast<std::int32_t>(existingHook - (callsite + 5));
+        std::memcpy(callBytes.data() + 1, &existingDisplacement, sizeof(existingDisplacement));
+        inspection = accelerator::hooks::inspectRelativeCall(callsite, std::span<const std::uint8_t>(callBytes), suffix,
+            vanillaTarget, {}, targetPrefix, true);
+        CHECK(inspection.verdict == accelerator::hooks::CallsiteVerdict::kExistingHook);
+        CHECK(inspection.currentTarget == existingHook);
+
+        callBytes[5] ^= 0xFF;
+        inspection = accelerator::hooks::inspectRelativeCall(callsite, std::span<const std::uint8_t>(callBytes), suffix,
+            vanillaTarget, {}, targetPrefix, true);
+        CHECK(inspection.verdict == accelerator::hooks::CallsiteVerdict::kUnexpectedSurroundings);
+        callBytes[5] ^= 0xFF;
+        callBytes[0] = 0x90;
+        inspection = accelerator::hooks::inspectRelativeCall(callsite, std::span<const std::uint8_t>(callBytes), suffix,
+            vanillaTarget, {}, targetPrefix, true);
+        CHECK(inspection.verdict == accelerator::hooks::CallsiteVerdict::kInvalidOpcode);
+    }
+
+    void testBoundedQueue()
+    {
+        accelerator::trace::BoundedMpscQueue<std::uint32_t, 4> queue;
+        CHECK(queue.tryPush(1));
+        CHECK(queue.tryPush(2));
+        CHECK(queue.tryPush(3));
+        CHECK(queue.tryPush(4));
+        CHECK(!queue.tryPush(5));
+        std::uint32_t value{};
+        CHECK(queue.tryPop(value) && value == 1);
+        CHECK(queue.tryPop(value) && value == 2);
+        CHECK(queue.tryPush(5));
+        CHECK(queue.tryPop(value) && value == 3);
+        CHECK(queue.tryPop(value) && value == 4);
+        CHECK(queue.tryPop(value) && value == 5);
+        CHECK(!queue.tryPop(value));
+    }
+
+    struct ProducerValue
+    {
+        std::uint32_t producer{};
+        std::uint32_t sequence{};
+    };
+
+    void testMultiProducerQueue()
+    {
+        constexpr std::uint32_t producerCount = 3;
+        constexpr std::uint32_t valuesPerProducer = 1000;
+        constexpr std::uint32_t totalValues = producerCount * valuesPerProducer;
+        accelerator::trace::BoundedMpscQueue<ProducerValue, 64> queue;
+        std::atomic<bool> begin{};
+        std::atomic<bool> abort{};
+        std::vector<std::thread> producers;
+        producers.reserve(producerCount);
+
+        for (std::uint32_t producer = 0; producer < producerCount; ++producer) {
+            producers.emplace_back([&, producer] {
+                while (!begin.load(std::memory_order_acquire) && !abort.load(std::memory_order_acquire)) {
+                    std::this_thread::yield();
+                }
+                for (std::uint32_t sequence = 0; sequence < valuesPerProducer && !abort.load(std::memory_order_acquire); ++sequence) {
+                    while (!queue.tryPush({ producer, sequence }) && !abort.load(std::memory_order_acquire)) {
+                        std::this_thread::yield();
+                    }
+                }
+            });
+        }
+
+        std::array<std::vector<bool>, producerCount> seen{};
+        for (auto& producerSeen : seen) {
+            producerSeen.resize(valuesPerProducer);
+        }
+
+        begin.store(true, std::memory_order_release);
+        std::uint32_t received{};
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (received < totalValues && std::chrono::steady_clock::now() < deadline) {
+            ProducerValue current{};
+            if (queue.tryPop(current)) {
+                CHECK(current.producer < producerCount);
+                CHECK(current.sequence < valuesPerProducer);
+                if (current.producer < producerCount && current.sequence < valuesPerProducer) {
+                    CHECK(!seen[current.producer][current.sequence]);
+                    seen[current.producer][current.sequence] = true;
+                }
+                ++received;
+            } else {
+                std::this_thread::yield();
+            }
+        }
+        abort.store(true, std::memory_order_release);
+        for (auto& producer : producers) {
+            producer.join();
+        }
+        CHECK(received == totalValues);
+        for (const auto& producerSeen : seen) {
+            for (const bool wasSeen : producerSeen) {
+                CHECK(wasSeen);
+            }
+        }
+    }
+}
+
+int main()
+{
+    testFixedTextAndJson();
+    testScenarioAndMetrics();
+    testTraceWriterAndFrameAggregation();
+    testHookValidation();
+    testBoundedQueue();
+    testMultiProducerQueue();
+
+    if (failures != 0) {
+        std::cerr << failures << " test assertion(s) failed.\n";
+        return 1;
+    }
+    std::cout << "FO4VR Accelerator core tests passed.\n";
+    return 0;
+}

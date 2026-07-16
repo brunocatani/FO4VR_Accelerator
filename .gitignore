@@ -1,0 +1,10 @@
+.vs/
+.vscode/
+CMakeUserPresets.json
+build*/
+out/
+*.user
+*.suo
+*.rsuser
+*.binlog
+TestResults/
