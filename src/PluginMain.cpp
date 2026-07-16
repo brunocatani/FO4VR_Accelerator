@@ -49,6 +49,18 @@ namespace
             return "render_producer_group_2_manager_call_3";
         case Boundary::kProducerGroup2ManagerCall4:
             return "render_producer_group_2_manager_call_4";
+        case Boundary::kProducerGroup2ManagerCall4PageConstruction:
+            return "render_producer_group_2_m4_page_construction";
+        case Boundary::kProducerGroup2ManagerCall4DirectTraversal:
+            return "render_producer_group_2_m4_direct_traversal";
+        case Boundary::kProducerGroup2ManagerCall4AlternateTraversal:
+            return "render_producer_group_2_m4_alternate_traversal";
+        case Boundary::kProducerGroup2ManagerCall4PriorWorkDrain:
+            return "render_producer_group_2_m4_prior_work_drain";
+        case Boundary::kProducerGroup2ManagerCall4RecordProcessPublish:
+            return "render_producer_group_2_m4_record_process_publish";
+        case Boundary::kProducerGroup2ManagerCall4DirectRecordProcess:
+            return "render_producer_group_2_m4_direct_record_process";
         case Boundary::kProducerGroup2ManagerCall5:
             return "render_producer_group_2_manager_call_5";
         case Boundary::kProducerGroup2OwnedPublishA:

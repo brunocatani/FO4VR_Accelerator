@@ -23,6 +23,12 @@ namespace accelerator::hooks
         using ProducerGroup2ManagerCall2 = std::uint8_t (*)(void* context, void* source, std::uint32_t selectionMask);
         using ProducerGroup2ManagerCall3 = void (*)(void* context);
         using ProducerGroup2ManagerCall4 = void (*)(void* context, void* source, std::uint32_t selectionMask, std::uint8_t mode);
+        using ProducerGroup2ManagerCall4PageConstruction = void (*)(void* record, void* source);
+        using ProducerGroup2ManagerCall4DirectTraversal = void (*)(void* record);
+        using ProducerGroup2ManagerCall4AlternateTraversal = void (*)(std::uint32_t selectionMask);
+        using ProducerGroup2ManagerCall4PriorWorkDrain = void (*)();
+        using ProducerGroup2ManagerCall4RecordProcessPublish = void (*)();
+        using ProducerGroup2ManagerCall4DirectRecordProcess = void (*)(void* record, std::uint8_t enabled);
         using ProducerGroup2ManagerCall5 = void (*)(void* context);
         using ProducerGroup2OwnedPublishA = void (*)(void* owner, const void* snapshot);
         using ProducerGroup2OwnedPublishB = void (*)(void* owner, void* associatedObject, void* mutableSource, std::uint8_t flag);
@@ -35,12 +41,29 @@ namespace accelerator::hooks
         ProducerGroup2ManagerCall2 s_producerGroup2ManagerCall2Original{};
         ProducerGroup2ManagerCall3 s_producerGroup2ManagerCall3Original{};
         ProducerGroup2ManagerCall4 s_producerGroup2ManagerCall4Original{};
+        ProducerGroup2ManagerCall4PageConstruction s_producerGroup2ManagerCall4PageConstructionOriginal{};
+        ProducerGroup2ManagerCall4DirectTraversal s_producerGroup2ManagerCall4DirectTraversalOriginal{};
+        ProducerGroup2ManagerCall4AlternateTraversal s_producerGroup2ManagerCall4AlternateTraversalOriginal{};
+        ProducerGroup2ManagerCall4PriorWorkDrain s_producerGroup2ManagerCall4PriorWorkDrainOriginal{};
+        ProducerGroup2ManagerCall4RecordProcessPublish s_producerGroup2ManagerCall4RecordProcessPublishOriginal{};
+        ProducerGroup2ManagerCall4DirectRecordProcess s_producerGroup2ManagerCall4DirectRecordProcessOriginal{};
         ProducerGroup2ManagerCall5 s_producerGroup2ManagerCall5Original{};
         ProducerGroup2OwnedPublishA s_producerGroup2OwnedPublishAOriginal{};
         ProducerGroup2OwnedPublishB s_producerGroup2OwnedPublishBOriginal{};
         SubmissionBarrier s_submissionBarrierOriginal{};
         RenderTimingHookSetStatus s_installStatus{};
         bool s_installAttempted{};
+
+        [[nodiscard]] constexpr std::size_t boundaryIndex(const RenderTimingHookBoundary boundary) noexcept
+        {
+            return static_cast<std::size_t>(boundary);
+        }
+
+        [[nodiscard]] RenderTimingBoundaryStatus& statusFor(
+            RenderTimingHookSetStatus& status, const RenderTimingHookBoundary boundary) noexcept
+        {
+            return status.boundaries[boundaryIndex(boundary)];
+        }
 
         template <std::size_t SuffixSize, std::size_t TargetPrefixSize>
         CallsiteInspection inspectCallsite(const std::uintptr_t callRva, const std::uintptr_t vanillaTargetRva,
@@ -160,6 +183,78 @@ namespace accelerator::hooks
                     verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_VANILLA_TARGET_RVA,
                     verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_SUFFIX,
                     verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_VANILLA_TARGET_PREFIX),
+                false
+            };
+        }
+
+        RenderTimingBoundaryStatus inspectProducerGroup2ManagerCall4PageConstruction() noexcept
+        {
+            return {
+                RenderTimingHookBoundary::kProducerGroup2ManagerCall4PageConstruction,
+                inspectCallsite(verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_PAGE_CONSTRUCTION_RVA,
+                    verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_PAGE_CONSTRUCTION_VANILLA_TARGET_RVA,
+                    verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_PAGE_CONSTRUCTION_SUFFIX,
+                    verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_PAGE_CONSTRUCTION_VANILLA_TARGET_PREFIX),
+                false
+            };
+        }
+
+        RenderTimingBoundaryStatus inspectProducerGroup2ManagerCall4DirectTraversal() noexcept
+        {
+            return {
+                RenderTimingHookBoundary::kProducerGroup2ManagerCall4DirectTraversal,
+                inspectCallsite(verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_DIRECT_TRAVERSAL_RVA,
+                    verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_DIRECT_TRAVERSAL_VANILLA_TARGET_RVA,
+                    verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_DIRECT_TRAVERSAL_SUFFIX,
+                    verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_DIRECT_TRAVERSAL_VANILLA_TARGET_PREFIX),
+                false
+            };
+        }
+
+        RenderTimingBoundaryStatus inspectProducerGroup2ManagerCall4AlternateTraversal() noexcept
+        {
+            return {
+                RenderTimingHookBoundary::kProducerGroup2ManagerCall4AlternateTraversal,
+                inspectCallsite(verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_ALTERNATE_TRAVERSAL_RVA,
+                    verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_ALTERNATE_TRAVERSAL_VANILLA_TARGET_RVA,
+                    verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_ALTERNATE_TRAVERSAL_SUFFIX,
+                    verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_ALTERNATE_TRAVERSAL_VANILLA_TARGET_PREFIX),
+                false
+            };
+        }
+
+        RenderTimingBoundaryStatus inspectProducerGroup2ManagerCall4PriorWorkDrain() noexcept
+        {
+            return {
+                RenderTimingHookBoundary::kProducerGroup2ManagerCall4PriorWorkDrain,
+                inspectCallsite(verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_PRIOR_WORK_DRAIN_RVA,
+                    verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_PRIOR_WORK_DRAIN_VANILLA_TARGET_RVA,
+                    verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_PRIOR_WORK_DRAIN_SUFFIX,
+                    verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_PRIOR_WORK_DRAIN_VANILLA_TARGET_PREFIX),
+                false
+            };
+        }
+
+        RenderTimingBoundaryStatus inspectProducerGroup2ManagerCall4RecordProcessPublish() noexcept
+        {
+            return {
+                RenderTimingHookBoundary::kProducerGroup2ManagerCall4RecordProcessPublish,
+                inspectCallsite(verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_RECORD_PROCESS_PUBLISH_RVA,
+                    verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_RECORD_PROCESS_PUBLISH_VANILLA_TARGET_RVA,
+                    verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_RECORD_PROCESS_PUBLISH_SUFFIX,
+                    verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_RECORD_PROCESS_PUBLISH_VANILLA_TARGET_PREFIX),
+                false
+            };
+        }
+
+        RenderTimingBoundaryStatus inspectProducerGroup2ManagerCall4DirectRecordProcess() noexcept
+        {
+            return {
+                RenderTimingHookBoundary::kProducerGroup2ManagerCall4DirectRecordProcess,
+                inspectCallsite(verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_DIRECT_RECORD_PROCESS_RVA,
+                    verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_DIRECT_RECORD_PROCESS_VANILLA_TARGET_RVA,
+                    verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_DIRECT_RECORD_PROCESS_SUFFIX,
+                    verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_DIRECT_RECORD_PROCESS_VANILLA_TARGET_PREFIX),
                 false
             };
         }
@@ -353,6 +448,76 @@ namespace accelerator::hooks
             recordElapsed(profiler::RenderTimingBoundary::kProducerGroup2ManagerCall4, start, end);
         }
 
+        // These exact callsites are mutually exclusive route witnesses inside
+        // manager call 4. Their metric counts classify the active route without
+        // retaining engine pointers or mutable global/thread-local route state.
+        void producerGroup2ManagerCall4PageConstructionHook(void* const record, void* const source) noexcept
+        {
+            if (!s_producerGroup2ManagerCall4PageConstructionOriginal) {
+                return;
+            }
+            const auto start = std::chrono::steady_clock::now();
+            s_producerGroup2ManagerCall4PageConstructionOriginal(record, source);
+            const auto end = std::chrono::steady_clock::now();
+            recordElapsed(profiler::RenderTimingBoundary::kProducerGroup2ManagerCall4PageConstruction, start, end);
+        }
+
+        void producerGroup2ManagerCall4DirectTraversalHook(void* const record) noexcept
+        {
+            if (!s_producerGroup2ManagerCall4DirectTraversalOriginal) {
+                return;
+            }
+            const auto start = std::chrono::steady_clock::now();
+            s_producerGroup2ManagerCall4DirectTraversalOriginal(record);
+            const auto end = std::chrono::steady_clock::now();
+            recordElapsed(profiler::RenderTimingBoundary::kProducerGroup2ManagerCall4DirectTraversal, start, end);
+        }
+
+        void producerGroup2ManagerCall4AlternateTraversalHook(const std::uint32_t selectionMask) noexcept
+        {
+            if (!s_producerGroup2ManagerCall4AlternateTraversalOriginal) {
+                return;
+            }
+            const auto start = std::chrono::steady_clock::now();
+            s_producerGroup2ManagerCall4AlternateTraversalOriginal(selectionMask);
+            const auto end = std::chrono::steady_clock::now();
+            recordElapsed(profiler::RenderTimingBoundary::kProducerGroup2ManagerCall4AlternateTraversal, start, end);
+        }
+
+        void producerGroup2ManagerCall4PriorWorkDrainHook() noexcept
+        {
+            if (!s_producerGroup2ManagerCall4PriorWorkDrainOriginal) {
+                return;
+            }
+            const auto start = std::chrono::steady_clock::now();
+            s_producerGroup2ManagerCall4PriorWorkDrainOriginal();
+            const auto end = std::chrono::steady_clock::now();
+            recordElapsed(profiler::RenderTimingBoundary::kProducerGroup2ManagerCall4PriorWorkDrain, start, end);
+        }
+
+        void producerGroup2ManagerCall4RecordProcessPublishHook() noexcept
+        {
+            if (!s_producerGroup2ManagerCall4RecordProcessPublishOriginal) {
+                return;
+            }
+            const auto start = std::chrono::steady_clock::now();
+            s_producerGroup2ManagerCall4RecordProcessPublishOriginal();
+            const auto end = std::chrono::steady_clock::now();
+            recordElapsed(profiler::RenderTimingBoundary::kProducerGroup2ManagerCall4RecordProcessPublish, start, end);
+        }
+
+        void producerGroup2ManagerCall4DirectRecordProcessHook(
+            void* const record, const std::uint8_t enabled) noexcept
+        {
+            if (!s_producerGroup2ManagerCall4DirectRecordProcessOriginal) {
+                return;
+            }
+            const auto start = std::chrono::steady_clock::now();
+            s_producerGroup2ManagerCall4DirectRecordProcessOriginal(record, enabled);
+            const auto end = std::chrono::steady_clock::now();
+            recordElapsed(profiler::RenderTimingBoundary::kProducerGroup2ManagerCall4DirectRecordProcess, start, end);
+        }
+
         void producerGroup2ManagerCall5Hook(void* const context) noexcept
         {
             if (!s_producerGroup2ManagerCall5Original) {
@@ -439,6 +604,12 @@ namespace accelerator::hooks
             inspectProducerGroup2ManagerCall2(),
             inspectProducerGroup2ManagerCall3(),
             inspectProducerGroup2ManagerCall4(),
+            inspectProducerGroup2ManagerCall4PageConstruction(),
+            inspectProducerGroup2ManagerCall4DirectTraversal(),
+            inspectProducerGroup2ManagerCall4AlternateTraversal(),
+            inspectProducerGroup2ManagerCall4PriorWorkDrain(),
+            inspectProducerGroup2ManagerCall4RecordProcessPublish(),
+            inspectProducerGroup2ManagerCall4DirectRecordProcess(),
             inspectProducerGroup2ManagerCall5(),
             inspectProducerGroup2OwnedPublishA(),
             inspectProducerGroup2OwnedPublishB(),
@@ -460,43 +631,79 @@ namespace accelerator::hooks
             return s_installStatus;
         }
 
-        installBoundary<PrimaryRenderGroup>(s_installStatus.boundaries[0], verified::PRIMARY_RENDER_GROUP_CALL_RVA,
-            s_primaryRenderGroupOriginal, &primaryRenderGroupHook);
-        installBoundary<PrimarySceneBody>(s_installStatus.boundaries[1], verified::PRIMARY_SCENE_BODY_CALL_RVA,
-            s_primarySceneBodyOriginal, &primarySceneBodyHook);
-        installBoundary<RenderProducer>(s_installStatus.boundaries[2], verified::RENDER_PRODUCER_GROUP_1_CALL_RVA,
-            s_renderProducerOriginal[0], &renderProducerHook<0, profiler::RenderTimingBoundary::kProducerGroup1>);
-        installBoundary<RenderProducer>(s_installStatus.boundaries[3], verified::RENDER_PRODUCER_GROUP_2_CALL_RVA,
-            s_renderProducerOriginal[1], &renderProducerHook<1, profiler::RenderTimingBoundary::kProducerGroup2>);
-        installBoundary<ProducerGroup2ManagerCall1>(s_installStatus.boundaries[4],
+        installBoundary<PrimaryRenderGroup>(statusFor(s_installStatus, RenderTimingHookBoundary::kPrimaryRenderGroup),
+            verified::PRIMARY_RENDER_GROUP_CALL_RVA, s_primaryRenderGroupOriginal, &primaryRenderGroupHook);
+        installBoundary<PrimarySceneBody>(statusFor(s_installStatus, RenderTimingHookBoundary::kPrimarySceneBody),
+            verified::PRIMARY_SCENE_BODY_CALL_RVA, s_primarySceneBodyOriginal, &primarySceneBodyHook);
+        installBoundary<RenderProducer>(statusFor(s_installStatus, RenderTimingHookBoundary::kProducerGroup1),
+            verified::RENDER_PRODUCER_GROUP_1_CALL_RVA, s_renderProducerOriginal[0],
+            &renderProducerHook<0, profiler::RenderTimingBoundary::kProducerGroup1>);
+        installBoundary<RenderProducer>(statusFor(s_installStatus, RenderTimingHookBoundary::kProducerGroup2),
+            verified::RENDER_PRODUCER_GROUP_2_CALL_RVA, s_renderProducerOriginal[1],
+            &renderProducerHook<1, profiler::RenderTimingBoundary::kProducerGroup2>);
+        installBoundary<ProducerGroup2ManagerCall1>(
+            statusFor(s_installStatus, RenderTimingHookBoundary::kProducerGroup2ManagerCall1),
             verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_1_RVA,
             s_producerGroup2ManagerCall1Original, &producerGroup2ManagerCall1Hook);
-        installBoundary<ProducerGroup2ManagerCall2>(s_installStatus.boundaries[5],
+        installBoundary<ProducerGroup2ManagerCall2>(
+            statusFor(s_installStatus, RenderTimingHookBoundary::kProducerGroup2ManagerCall2),
             verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_2_RVA,
             s_producerGroup2ManagerCall2Original, &producerGroup2ManagerCall2Hook);
-        installBoundary<ProducerGroup2ManagerCall3>(s_installStatus.boundaries[6],
+        installBoundary<ProducerGroup2ManagerCall3>(
+            statusFor(s_installStatus, RenderTimingHookBoundary::kProducerGroup2ManagerCall3),
             verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_3_RVA,
             s_producerGroup2ManagerCall3Original, &producerGroup2ManagerCall3Hook);
-        installBoundary<ProducerGroup2ManagerCall4>(s_installStatus.boundaries[7],
+        installBoundary<ProducerGroup2ManagerCall4>(
+            statusFor(s_installStatus, RenderTimingHookBoundary::kProducerGroup2ManagerCall4),
             verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_RVA,
             s_producerGroup2ManagerCall4Original, &producerGroup2ManagerCall4Hook);
-        installBoundary<ProducerGroup2ManagerCall5>(s_installStatus.boundaries[8],
+        installBoundary<ProducerGroup2ManagerCall4PageConstruction>(
+            statusFor(s_installStatus, RenderTimingHookBoundary::kProducerGroup2ManagerCall4PageConstruction),
+            verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_PAGE_CONSTRUCTION_RVA,
+            s_producerGroup2ManagerCall4PageConstructionOriginal, &producerGroup2ManagerCall4PageConstructionHook);
+        installBoundary<ProducerGroup2ManagerCall4DirectTraversal>(
+            statusFor(s_installStatus, RenderTimingHookBoundary::kProducerGroup2ManagerCall4DirectTraversal),
+            verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_DIRECT_TRAVERSAL_RVA,
+            s_producerGroup2ManagerCall4DirectTraversalOriginal, &producerGroup2ManagerCall4DirectTraversalHook);
+        installBoundary<ProducerGroup2ManagerCall4AlternateTraversal>(
+            statusFor(s_installStatus, RenderTimingHookBoundary::kProducerGroup2ManagerCall4AlternateTraversal),
+            verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_ALTERNATE_TRAVERSAL_RVA,
+            s_producerGroup2ManagerCall4AlternateTraversalOriginal, &producerGroup2ManagerCall4AlternateTraversalHook);
+        installBoundary<ProducerGroup2ManagerCall4PriorWorkDrain>(
+            statusFor(s_installStatus, RenderTimingHookBoundary::kProducerGroup2ManagerCall4PriorWorkDrain),
+            verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_PRIOR_WORK_DRAIN_RVA,
+            s_producerGroup2ManagerCall4PriorWorkDrainOriginal, &producerGroup2ManagerCall4PriorWorkDrainHook);
+        installBoundary<ProducerGroup2ManagerCall4RecordProcessPublish>(
+            statusFor(s_installStatus, RenderTimingHookBoundary::kProducerGroup2ManagerCall4RecordProcessPublish),
+            verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_RECORD_PROCESS_PUBLISH_RVA,
+            s_producerGroup2ManagerCall4RecordProcessPublishOriginal, &producerGroup2ManagerCall4RecordProcessPublishHook);
+        installBoundary<ProducerGroup2ManagerCall4DirectRecordProcess>(
+            statusFor(s_installStatus, RenderTimingHookBoundary::kProducerGroup2ManagerCall4DirectRecordProcess),
+            verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_DIRECT_RECORD_PROCESS_RVA,
+            s_producerGroup2ManagerCall4DirectRecordProcessOriginal, &producerGroup2ManagerCall4DirectRecordProcessHook);
+        installBoundary<ProducerGroup2ManagerCall5>(
+            statusFor(s_installStatus, RenderTimingHookBoundary::kProducerGroup2ManagerCall5),
             verified::RENDER_PRODUCER_GROUP_2_MANAGER_CALL_5_RVA,
             s_producerGroup2ManagerCall5Original, &producerGroup2ManagerCall5Hook);
-        installBoundary<ProducerGroup2OwnedPublishA>(s_installStatus.boundaries[9],
+        installBoundary<ProducerGroup2OwnedPublishA>(
+            statusFor(s_installStatus, RenderTimingHookBoundary::kProducerGroup2OwnedPublishA),
             verified::RENDER_PRODUCER_GROUP_2_OWNED_PUBLISH_A_CALL_RVA,
             s_producerGroup2OwnedPublishAOriginal, &producerGroup2OwnedPublishAHook);
-        installBoundary<ProducerGroup2OwnedPublishB>(s_installStatus.boundaries[10],
+        installBoundary<ProducerGroup2OwnedPublishB>(
+            statusFor(s_installStatus, RenderTimingHookBoundary::kProducerGroup2OwnedPublishB),
             verified::RENDER_PRODUCER_GROUP_2_OWNED_PUBLISH_B_CALL_RVA,
             s_producerGroup2OwnedPublishBOriginal, &producerGroup2OwnedPublishBHook);
-        installBoundary<RenderProducer>(s_installStatus.boundaries[11], verified::RENDER_PRODUCER_GROUP_3_CALL_RVA,
-            s_renderProducerOriginal[2], &renderProducerHook<2, profiler::RenderTimingBoundary::kProducerGroup3>);
-        installBoundary<RenderProducer>(s_installStatus.boundaries[12], verified::RENDER_PRODUCER_GROUP_4_CALL_RVA,
-            s_renderProducerOriginal[3], &renderProducerHook<3, profiler::RenderTimingBoundary::kProducerGroup4>);
-        installBoundary<RenderProducer>(s_installStatus.boundaries[13], verified::RENDER_PRODUCER_GROUP_5_CALL_RVA,
-            s_renderProducerOriginal[4], &renderProducerHook<4, profiler::RenderTimingBoundary::kProducerGroup5>);
-        installBoundary<SubmissionBarrier>(s_installStatus.boundaries[14], verified::RENDER_SUBMISSION_BARRIER_CALL_RVA,
-            s_submissionBarrierOriginal, &submissionBarrierHook);
+        installBoundary<RenderProducer>(statusFor(s_installStatus, RenderTimingHookBoundary::kProducerGroup3),
+            verified::RENDER_PRODUCER_GROUP_3_CALL_RVA, s_renderProducerOriginal[2],
+            &renderProducerHook<2, profiler::RenderTimingBoundary::kProducerGroup3>);
+        installBoundary<RenderProducer>(statusFor(s_installStatus, RenderTimingHookBoundary::kProducerGroup4),
+            verified::RENDER_PRODUCER_GROUP_4_CALL_RVA, s_renderProducerOriginal[3],
+            &renderProducerHook<3, profiler::RenderTimingBoundary::kProducerGroup4>);
+        installBoundary<RenderProducer>(statusFor(s_installStatus, RenderTimingHookBoundary::kProducerGroup5),
+            verified::RENDER_PRODUCER_GROUP_5_CALL_RVA, s_renderProducerOriginal[4],
+            &renderProducerHook<4, profiler::RenderTimingBoundary::kProducerGroup5>);
+        installBoundary<SubmissionBarrier>(statusFor(s_installStatus, RenderTimingHookBoundary::kSubmissionBarrier),
+            verified::RENDER_SUBMISSION_BARRIER_CALL_RVA, s_submissionBarrierOriginal, &submissionBarrierHook);
         return s_installStatus;
     }
 }

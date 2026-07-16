@@ -26,6 +26,18 @@ namespace accelerator::verified
     inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_3_VANILLA_TARGET_RVA = 0x290F740;
     inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_RVA = 0x2847921;
     inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_VANILLA_TARGET_RVA = 0x290D640;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_PAGE_CONSTRUCTION_RVA = 0x290D7C7;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_PAGE_CONSTRUCTION_VANILLA_TARGET_RVA = 0x06384E0;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_DIRECT_TRAVERSAL_RVA = 0x290D812;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_DIRECT_TRAVERSAL_VANILLA_TARGET_RVA = 0x27E0F60;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_ALTERNATE_TRAVERSAL_RVA = 0x290D966;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_ALTERNATE_TRAVERSAL_VANILLA_TARGET_RVA = 0x27E11C0;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_PRIOR_WORK_DRAIN_RVA = 0x290DA3E;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_PRIOR_WORK_DRAIN_VANILLA_TARGET_RVA = 0x1D4B6D0;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_RECORD_PROCESS_PUBLISH_RVA = 0x290DAD8;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_RECORD_PROCESS_PUBLISH_VANILLA_TARGET_RVA = 0x1D4B6F0;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_DIRECT_RECORD_PROCESS_RVA = 0x290DAE7;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_DIRECT_RECORD_PROCESS_VANILLA_TARGET_RVA = 0x1D4C860;
     inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_5_RVA = 0x2847929;
     inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_5_VANILLA_TARGET_RVA = 0x290D410;
     inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_OWNED_PUBLISH_A_CALL_RVA = 0x2847CE5;
@@ -130,6 +142,67 @@ namespace accelerator::verified
     inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_VANILLA_TARGET_PREFIX{
         0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x74,
         0x24, 0x18, 0x55, 0x57, 0x41, 0x54, 0x41, 0x56
+    };
+
+    inline constexpr std::array<std::uint8_t, 12> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_PAGE_CONSTRUCTION_SUFFIX{
+        0x48, 0x8B, 0x96, 0xB8, 0x02, 0x00, 0x00, 0x48,
+        0x8D, 0x4C, 0x24, 0x30
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_PAGE_CONSTRUCTION_VANILLA_TARGET_PREFIX{
+        0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x6C,
+        0x24, 0x10, 0x48, 0x89, 0x74, 0x24, 0x18, 0x57
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_DIRECT_TRAVERSAL_SUFFIX{
+        0x45, 0x85, 0xF6, 0x0F, 0x84, 0x00, 0x01, 0x00,
+        0x00, 0x4C, 0x89, 0xAC, 0x24, 0x50, 0x02, 0x00
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_DIRECT_TRAVERSAL_VANILLA_TARGET_PREFIX{
+        0x40, 0x55, 0x57, 0x41, 0x56, 0x48, 0x83, 0xEC,
+        0x50, 0x4C, 0x8B, 0xF1, 0x48, 0x8D, 0x0D, 0x65
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_ALTERNATE_TRAVERSAL_SUFFIX{
+        0x45, 0x85, 0xF6, 0x0F, 0x84, 0x34, 0x02, 0x00,
+        0x00, 0x41, 0xF6, 0xC6, 0x01, 0x74, 0x68, 0x44
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_ALTERNATE_TRAVERSAL_VANILLA_TARGET_PREFIX{
+        0x40, 0x55, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8B,
+        0x15, 0x63, 0x79, 0x09, 0x04, 0x8B, 0xE9, 0x48
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_PRIOR_WORK_DRAIN_SUFFIX{
+        0x45, 0x33, 0xC9, 0x45, 0x33, 0xC0, 0xB2, 0x01,
+        0x49, 0x8B, 0xCF, 0x48, 0x89, 0x5C, 0x24, 0x28
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_PRIOR_WORK_DRAIN_VANILLA_TARGET_PREFIX{
+        0x48, 0x8B, 0x0D, 0x79, 0x54, 0x3A, 0x04, 0x48,
+        0x83, 0xC1, 0x40, 0xE9, 0xA0, 0x47, 0xE8, 0xFF
+    };
+
+    // Stop at the route-ending JMP. The following bytes belong to the
+    // separately chainable direct-record-processing route.
+    inline constexpr std::array<std::uint8_t, 5> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_RECORD_PROCESS_PUBLISH_SUFFIX{
+        0xE9, 0xC6, 0x00, 0x00, 0x00
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_RECORD_PROCESS_PUBLISH_VANILLA_TARGET_PREFIX{
+        0x48, 0x8B, 0x0D, 0x59, 0x54, 0x3A, 0x04, 0xE9,
+        0x84, 0x7F, 0x00, 0x00, 0xCC, 0xCC, 0xCC, 0xCC
+    };
+
+    inline constexpr std::array<std::uint8_t, 14> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_DIRECT_RECORD_PROCESS_SUFFIX{
+        0x41, 0xC6, 0x87, 0x78, 0x01, 0x00, 0x00, 0x01,
+        0x39, 0x9E, 0x90, 0x01, 0x00, 0x00
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_DIRECT_RECORD_PROCESS_VANILLA_TARGET_PREFIX{
+        0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x74,
+        0x24, 0x18, 0x55, 0x57, 0x41, 0x55, 0x41, 0x56
     };
 
     inline constexpr std::array<std::uint8_t, 11> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_5_SUFFIX{

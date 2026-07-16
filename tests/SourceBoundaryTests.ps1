@@ -28,6 +28,7 @@ $d3d = Read-ProjectFile 'src/d3d/D3D11CapabilityProbe.cpp'
 $addresses = Read-ProjectFile 'src/runtime/VerifiedAddresses.h'
 $plugin = Read-ProjectFile 'src/PluginMain.cpp'
 $writer = Read-ProjectFile 'src/trace/TraceWriter.h'
+$cmake = Read-ProjectFile 'CMakeLists.txt'
 
 foreach ($forbidden in @('logger::', 'std::ofstream', 'filesystem::', 'toJsonLine')) {
     Reject-Text $hook $forbidden 'the per-frame hook must not log, allocate trace strings, or perform file I/O'
@@ -48,25 +49,44 @@ if ($hook.IndexOf('inspection.accepted()', [System.StringComparison]::Ordinal) -
 }
 
 Require-Text $renderHooks 'predecessor = reinterpret_cast<Function>(status.inspection.currentTarget);' 'each validated predecessor must be retained before patching'
-Require-Text $renderHooks 's_primaryRenderGroupOriginal, &primaryRenderGroupHook' 'the outer render hook must use its dedicated predecessor storage'
-Require-Text $renderHooks 's_primarySceneBodyOriginal, &primarySceneBodyHook' 'the scene-body hook must use its dedicated predecessor storage'
+Require-Text $renderHooks 's_primaryRenderGroupOriginal,' 'the outer render hook must retain its dedicated predecessor'
+Require-Text $renderHooks '&primaryRenderGroupHook' 'the outer render hook must forward through its dedicated wrapper'
+Require-Text $renderHooks 's_primarySceneBodyOriginal,' 'the scene-body hook must retain its dedicated predecessor'
+Require-Text $renderHooks '&primarySceneBodyHook' 'the scene-body hook must forward through its dedicated wrapper'
 Require-Text $renderHooks 'using RenderProducer = void (*)();' 'blind raw-disassembly verification established parameterless producer ABIs'
 for ($index = 0; $index -lt 5; ++$index) {
-    Require-Text $renderHooks "s_renderProducerOriginal[$index], &renderProducerHook<$index," 'every producer hook must retain and forward its own predecessor'
+    Require-Text $renderHooks "s_renderProducerOriginal[$index]," 'every producer hook must retain its own predecessor'
+    Require-Text $renderHooks "&renderProducerHook<$index," 'every producer hook must forward through its own wrapper'
 }
 for ($index = 1; $index -le 5; ++$index) {
-    Require-Text $renderHooks "s_producerGroup2ManagerCall${index}Original, &producerGroup2ManagerCall${index}Hook" 'each verified group-2 manager call must retain and forward its own predecessor'
+    Require-Text $renderHooks "s_producerGroup2ManagerCall${index}Original," 'each verified group-2 manager call must retain its own predecessor'
+    Require-Text $renderHooks "&producerGroup2ManagerCall${index}Hook" 'each verified group-2 manager call must forward through its own wrapper'
 }
-Require-Text $renderHooks 's_producerGroup2OwnedPublishAOriginal, &producerGroup2OwnedPublishAHook' 'owned publication A must retain and forward its predecessor'
-Require-Text $renderHooks 's_producerGroup2OwnedPublishBOriginal, &producerGroup2OwnedPublishBHook' 'owned publication B must retain and forward its predecessor'
+foreach ($phase in @('PageConstruction', 'DirectTraversal', 'AlternateTraversal', 'PriorWorkDrain', 'RecordProcessPublish', 'DirectRecordProcess')) {
+    Require-Text $renderHooks "s_producerGroup2ManagerCall4${phase}Original," 'each verified manager-call-4 route boundary must retain its own predecessor'
+    Require-Text $renderHooks "&producerGroup2ManagerCall4${phase}Hook" 'each verified manager-call-4 route boundary must forward through its own wrapper'
+}
+Require-Text $renderHooks 's_producerGroup2OwnedPublishAOriginal,' 'owned publication A must retain its predecessor'
+Require-Text $renderHooks '&producerGroup2OwnedPublishAHook' 'owned publication A must forward through its wrapper'
+Require-Text $renderHooks 's_producerGroup2OwnedPublishBOriginal,' 'owned publication B must retain its predecessor'
+Require-Text $renderHooks '&producerGroup2OwnedPublishBHook' 'owned publication B must forward through its wrapper'
 Require-Text $renderHooks 'using ProducerGroup2ManagerCall2 = std::uint8_t (*)(void* context, void* source, std::uint32_t selectionMask);' 'manager call 2 must preserve its AL result and verified three-register ABI'
 Require-Text $renderHooks 'using ProducerGroup2ManagerCall4 = void (*)(void* context, void* source, std::uint32_t selectionMask, std::uint8_t mode);' 'manager call 4 must preserve its verified four-register ABI'
+Require-Text $renderHooks 'using ProducerGroup2ManagerCall4PageConstruction = void (*)(void* record, void* source);' 'page construction must preserve its verified two-pointer ABI'
+Require-Text $renderHooks 'using ProducerGroup2ManagerCall4DirectTraversal = void (*)(void* record);' 'direct traversal must preserve its verified record-pointer ABI'
+Require-Text $renderHooks 'using ProducerGroup2ManagerCall4AlternateTraversal = void (*)(std::uint32_t selectionMask);' 'alternate traversal must preserve its verified mask ABI'
+Require-Text $renderHooks 'using ProducerGroup2ManagerCall4PriorWorkDrain = void (*)();' 'prior-work drain reloads its global owner and takes no caller argument'
+Require-Text $renderHooks 'using ProducerGroup2ManagerCall4RecordProcessPublish = void (*)();' 'record process/publication reloads its global owner and takes no caller argument'
+Require-Text $renderHooks 'using ProducerGroup2ManagerCall4DirectRecordProcess = void (*)(void* record, std::uint8_t enabled);' 'direct record processing must preserve its pointer-plus-byte ABI'
 Require-Text $renderHooks 'using ProducerGroup2OwnedPublishB = void (*)(void* owner, void* associatedObject, void* mutableSource, std::uint8_t flag);' 'publication B must retain the mutable-source and flag ABI'
-Require-Text $renderHooks 's_submissionBarrierOriginal, &submissionBarrierHook' 'the barrier hook must use its dedicated predecessor storage'
+Require-Text $renderHooks 's_submissionBarrierOriginal,' 'the barrier hook must retain its dedicated predecessor'
+Require-Text $renderHooks '&submissionBarrierHook' 'the barrier hook must forward through its dedicated wrapper'
 Require-Text $renderHooks 'status.inspection.accepted()' 'each render timer must reject an unverified callsite'
 Require-Text $renderHooks 'write_call<5>' 'render timers must patch only the verified E8 callsites'
 Require-Text $addresses 'std::array<std::uint8_t, 3> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_SUFFIX' 'manager-call-4 validation must stop before the separately chainable manager-call-5 instruction'
+Require-Text $addresses 'std::array<std::uint8_t, 5> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_RECORD_PROCESS_PUBLISH_SUFFIX' 'record process/publication validation must stop before the separately chainable direct-record route'
 Require-Text $addresses 'std::array<std::uint8_t, 8> RENDER_PRODUCER_GROUP_2_OWNED_PUBLISH_B_SUFFIX' 'publication-B validation must stop before the adjacent independent call instruction'
+Reject-Text $addresses '0x290D451' 'manager call 5 must remain whole-call timed; its child call is per outer slot'
 Reject-Text $renderHooks 'RENDER_SUBMISSION_THREAD_GLOBAL' 'the first render timing slice must not retain the engine queue object'
 Reject-Text $renderHooks 'submittedCount' 'the first render timing slice must not read queue counters concurrently'
 Require-Text $renderProfiler 'primary_render_group_total' 'outer primary-render time must be emitted as a distinct metric'
@@ -80,6 +100,15 @@ for ($index = 1; $index -le 5; ++$index) {
 }
 Require-Text $renderProfiler 'render_producer_group_2_owned_publish_a_total' 'owned publication A must be emitted distinctly'
 Require-Text $renderProfiler 'render_producer_group_2_owned_publish_b_total' 'owned publication B must be emitted distinctly'
+foreach ($metric in @(
+    'render_producer_group_2_m4_page_construction_total',
+    'render_producer_group_2_m4_direct_traversal_total',
+    'render_producer_group_2_m4_alternate_traversal_total',
+    'render_producer_group_2_m4_prior_work_drain_total',
+    'render_producer_group_2_m4_record_process_publish_total',
+    'render_producer_group_2_m4_direct_record_process_total')) {
+    Require-Text $renderProfiler $metric 'each route-specific aggregate must be emitted as a distinct metric'
+}
 
 Require-Text $addresses '3FF7FF339409CCC335E62811196A1570' 'the exact verified executable identity must remain adjacent to the RVAs'
 Require-Text $addresses 'FRAME_BOUNDARY_CALL_RVA = 0x0D8405E' 'frame hook RVA drift requires a fresh binary audit'
@@ -91,6 +120,12 @@ Require-Text $addresses 'RENDER_PRODUCER_GROUP_2_MANAGER_CALL_1_RVA = 0x2847897'
 Require-Text $addresses 'RENDER_PRODUCER_GROUP_2_MANAGER_CALL_2_RVA = 0x28478EB' 'group-2 manager-call-2 RVA drift requires a fresh binary audit'
 Require-Text $addresses 'RENDER_PRODUCER_GROUP_2_MANAGER_CALL_3_RVA = 0x28478FC' 'group-2 manager-call-3 RVA drift requires a fresh binary audit'
 Require-Text $addresses 'RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_RVA = 0x2847921' 'group-2 manager-call-4 RVA drift requires a fresh binary audit'
+Require-Text $addresses 'RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_PAGE_CONSTRUCTION_RVA = 0x290D7C7' 'manager-call-4 page-construction RVA drift requires a fresh binary audit'
+Require-Text $addresses 'RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_DIRECT_TRAVERSAL_RVA = 0x290D812' 'manager-call-4 direct-traversal RVA drift requires a fresh binary audit'
+Require-Text $addresses 'RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_ALTERNATE_TRAVERSAL_RVA = 0x290D966' 'manager-call-4 alternate-traversal RVA drift requires a fresh binary audit'
+Require-Text $addresses 'RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_PRIOR_WORK_DRAIN_RVA = 0x290DA3E' 'manager-call-4 prior-work-drain RVA drift requires a fresh binary audit'
+Require-Text $addresses 'RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_RECORD_PROCESS_PUBLISH_RVA = 0x290DAD8' 'manager-call-4 record-process/publication RVA drift requires a fresh binary audit'
+Require-Text $addresses 'RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_DIRECT_RECORD_PROCESS_RVA = 0x290DAE7' 'manager-call-4 direct-record-processing RVA drift requires a fresh binary audit'
 Require-Text $addresses 'RENDER_PRODUCER_GROUP_2_MANAGER_CALL_5_RVA = 0x2847929' 'group-2 manager-call-5 RVA drift requires a fresh binary audit'
 Require-Text $addresses 'RENDER_PRODUCER_GROUP_2_OWNED_PUBLISH_A_CALL_RVA = 0x2847CE5' 'group-2 owned-publication-A RVA drift requires a fresh binary audit'
 Require-Text $addresses 'RENDER_PRODUCER_GROUP_2_OWNED_PUBLISH_B_CALL_RVA = 0x2847DEE' 'group-2 owned-publication-B RVA drift requires a fresh binary audit'
@@ -107,5 +142,6 @@ Require-Text $plugin 'f4seCompatibilityVersion < requiredRuntime' 'the loader co
 Require-Text $plugin 'F4SE::RUNTIME_1_10_138' 'F4SEVR 0.6.21 reports its legacy compatibility runtime through QueryInterface'
 Reject-Text $plugin 'RuntimeVersion() != F4SE::RUNTIME_VR_1_2_72' 'F4SEVR RuntimeVersion is 1.10.138.0 and is not the Fallout4VR.exe file-version domain'
 Require-Text $writer 'QUEUE_CAPACITY = 1024' 'trace transport must remain bounded'
+Require-Text $cmake 'set(VERSION 0.1.6)' 'the new measurement build must expose plugin field 0x6A without changing the proven F4SEVR query contract'
 
 Write-Output 'FO4VR Accelerator source-boundary tests passed.'

@@ -62,6 +62,18 @@ namespace accelerator::profiler
             return "render_producer_group_2_manager_call_3_total";
         case RenderTimingBoundary::kProducerGroup2ManagerCall4:
             return "render_producer_group_2_manager_call_4_total";
+        case RenderTimingBoundary::kProducerGroup2ManagerCall4PageConstruction:
+            return "render_producer_group_2_m4_page_construction_total";
+        case RenderTimingBoundary::kProducerGroup2ManagerCall4DirectTraversal:
+            return "render_producer_group_2_m4_direct_traversal_total";
+        case RenderTimingBoundary::kProducerGroup2ManagerCall4AlternateTraversal:
+            return "render_producer_group_2_m4_alternate_traversal_total";
+        case RenderTimingBoundary::kProducerGroup2ManagerCall4PriorWorkDrain:
+            return "render_producer_group_2_m4_prior_work_drain_total";
+        case RenderTimingBoundary::kProducerGroup2ManagerCall4RecordProcessPublish:
+            return "render_producer_group_2_m4_record_process_publish_total";
+        case RenderTimingBoundary::kProducerGroup2ManagerCall4DirectRecordProcess:
+            return "render_producer_group_2_m4_direct_record_process_total";
         case RenderTimingBoundary::kProducerGroup2ManagerCall5:
             return "render_producer_group_2_manager_call_5_total";
         case RenderTimingBoundary::kProducerGroup2OwnedPublishA:
