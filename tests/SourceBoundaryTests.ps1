@@ -65,6 +65,8 @@ Require-Text $renderHooks 'using ProducerGroup2OwnedPublishB = void (*)(void* ow
 Require-Text $renderHooks 's_submissionBarrierOriginal, &submissionBarrierHook' 'the barrier hook must use its dedicated predecessor storage'
 Require-Text $renderHooks 'status.inspection.accepted()' 'each render timer must reject an unverified callsite'
 Require-Text $renderHooks 'write_call<5>' 'render timers must patch only the verified E8 callsites'
+Require-Text $addresses 'std::array<std::uint8_t, 3> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_SUFFIX' 'manager-call-4 validation must stop before the separately chainable manager-call-5 instruction'
+Require-Text $addresses 'std::array<std::uint8_t, 8> RENDER_PRODUCER_GROUP_2_OWNED_PUBLISH_B_SUFFIX' 'publication-B validation must stop before the adjacent independent call instruction'
 Reject-Text $renderHooks 'RENDER_SUBMISSION_THREAD_GLOBAL' 'the first render timing slice must not retain the engine queue object'
 Reject-Text $renderHooks 'submittedCount' 'the first render timing slice must not read queue counters concurrently'
 Require-Text $renderProfiler 'primary_render_group_total' 'outer primary-render time must be emitted as a distinct metric'

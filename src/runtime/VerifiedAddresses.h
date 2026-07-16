@@ -103,9 +103,9 @@ namespace accelerator::verified
         0xEC, 0x20, 0x33, 0xFF, 0x48, 0x8B, 0xF1, 0x39
     };
 
-    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_2_SUFFIX{
+    inline constexpr std::array<std::uint8_t, 12> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_2_SUFFIX{
         0x44, 0x38, 0x35, 0x41, 0x41, 0x05, 0x04, 0x74,
-        0x08, 0x48, 0x8B, 0xCF, 0xE8, 0x3F, 0x7E, 0x0C
+        0x08, 0x48, 0x8B, 0xCF
     };
 
     inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_2_VANILLA_TARGET_PREFIX{
@@ -123,9 +123,8 @@ namespace accelerator::verified
         0x8D, 0x6B, 0xA1, 0x48, 0x81, 0xEC, 0xC0, 0x00
     };
 
-    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_SUFFIX{
-        0x48, 0x8B, 0xCF, 0xE8, 0xE2, 0x5A, 0x0C, 0x00,
-        0x48, 0x8D, 0x55, 0xB8, 0x49, 0x8B, 0xCF, 0x48
+    inline constexpr std::array<std::uint8_t, 3> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_SUFFIX{
+        0x48, 0x8B, 0xCF
     };
 
     inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_VANILLA_TARGET_PREFIX{
@@ -133,9 +132,9 @@ namespace accelerator::verified
         0x24, 0x18, 0x55, 0x57, 0x41, 0x54, 0x41, 0x56
     };
 
-    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_5_SUFFIX{
+    inline constexpr std::array<std::uint8_t, 11> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_5_SUFFIX{
         0x48, 0x8D, 0x55, 0xB8, 0x49, 0x8B, 0xCF, 0x48,
-        0x89, 0x7D, 0xB8, 0xE8, 0x82, 0xAF, 0x00, 0x00
+        0x89, 0x7D, 0xB8
     };
 
     inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_5_VANILLA_TARGET_PREFIX{
@@ -153,9 +152,8 @@ namespace accelerator::verified
         0xEC, 0x20, 0x48, 0x8D, 0x59, 0x50, 0x48, 0x8B
     };
 
-    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_OWNED_PUBLISH_B_SUFFIX{
-        0x48, 0x8D, 0x54, 0x24, 0x41, 0x49, 0x8B, 0xCF,
-        0xE8, 0xC0, 0xBF, 0x00, 0x00, 0x80, 0x3D, 0xBD
+    inline constexpr std::array<std::uint8_t, 8> RENDER_PRODUCER_GROUP_2_OWNED_PUBLISH_B_SUFFIX{
+        0x48, 0x8D, 0x54, 0x24, 0x41, 0x49, 0x8B, 0xCF
     };
 
     inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_OWNED_PUBLISH_B_VANILLA_TARGET_PREFIX{
