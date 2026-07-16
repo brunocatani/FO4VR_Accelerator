@@ -1,4 +1,5 @@
 #include "hooks/FrameBoundaryHook.h"
+#include "hooks/RenderTimingHooks.h"
 #include "runtime/AcceleratorRuntime.h"
 
 #include <spdlog/spdlog.h>
@@ -25,6 +26,21 @@ namespace
             return "existing_hook";
         default:
             return "unknown";
+        }
+    }
+
+    std::string_view renderBoundaryName(const accelerator::hooks::RenderTimingHookBoundary boundary) noexcept
+    {
+        using Boundary = accelerator::hooks::RenderTimingHookBoundary;
+        switch (boundary) {
+        case Boundary::kPrimaryRenderGroup:
+            return "primary_render_group";
+        case Boundary::kPrimarySceneBody:
+            return "primary_scene_body";
+        case Boundary::kSubmissionBarrier:
+            return "render_submission_barrier";
+        default:
+            return "unknown_render_boundary";
         }
     }
 
@@ -139,6 +155,18 @@ extern "C" DLLEXPORT bool F4SEAPI F4SEPlugin_Load(const F4SE::LoadInterface* f4s
             return false;
         }
 
+        const auto renderTimingInspection = accelerator::hooks::inspectRenderTimingHooks();
+        if (!renderTimingInspection.accepted()) {
+            for (const auto& boundary : renderTimingInspection.boundaries) {
+                if (!boundary.inspection.accepted()) {
+                    logger::critical("FO4VR Accelerator: {} hook verification failed ({}, target 0x{:X}); no patch written.",
+                        renderBoundaryName(boundary.boundary), verdictName(boundary.inspection.verdict),
+                        boundary.inspection.currentTarget);
+                }
+            }
+            return false;
+        }
+
         const auto outputPath = tracePath();
         if (!outputPath || !accelerator::runtime::getRuntime().start(*outputPath)) {
             logger::critical("FO4VR Accelerator: trace writer initialization failed; no patch written.");
@@ -152,7 +180,7 @@ extern "C" DLLEXPORT bool F4SEAPI F4SEPlugin_Load(const F4SE::LoadInterface* f4s
             return false;
         }
 
-        F4SE::AllocTrampoline(128);
+        F4SE::AllocTrampoline(256);
         const auto hook = accelerator::hooks::installFrameBoundaryHook();
         if (!hook.installed) {
             accelerator::runtime::getRuntime().emitDiagnostic("frame_hook_disabled", verdictName(hook.inspection.verdict), hook.inspection.currentTarget);
@@ -161,11 +189,26 @@ extern "C" DLLEXPORT bool F4SEAPI F4SEPlugin_Load(const F4SE::LoadInterface* f4s
             return true;
         }
 
+        const auto renderTimingHooks = accelerator::hooks::installRenderTimingHooks();
+        for (const auto& boundary : renderTimingHooks.boundaries) {
+            const auto name = renderBoundaryName(boundary.boundary);
+            accelerator::runtime::getRuntime().emitDiagnostic(
+                boundary.installed ? "render_timing_hook_installed" : "render_timing_hook_disabled",
+                name, boundary.inspection.currentTarget);
+            if (boundary.installed) {
+                logger::info("FO4VR Accelerator: {} timing hook installed ({}, chained target 0x{:X}).",
+                    name, verdictName(boundary.inspection.verdict), boundary.inspection.currentTarget);
+            } else {
+                logger::critical("FO4VR Accelerator: {} timing hook install failed ({}, target 0x{:X}); other measurements remain active.",
+                    name, verdictName(boundary.inspection.verdict), boundary.inspection.currentTarget);
+            }
+        }
+
         accelerator::runtime::getRuntime().emitDiagnostic(
             "frame_hook_installed", verdictName(hook.inspection.verdict), hook.inspection.currentTarget);
         logger::info("FO4VR Accelerator: measurement hook installed ({}, chained target 0x{:X}).",
             verdictName(hook.inspection.verdict), hook.inspection.currentTarget);
-        logger::info("FO4VR Accelerator: load complete; no rendering or physics behavior is replaced in this milestone.");
+        logger::info("FO4VR Accelerator: load complete; CPU timing only, with no rendering or physics behavior replaced.");
         return true;
     } catch (...) {
         accelerator::runtime::getRuntime().emitDiagnostic("plugin_load_failure", "unexpected exception contained");

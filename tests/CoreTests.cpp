@@ -1,6 +1,7 @@
 #include "hooks/HookValidation.h"
 #include "profiler/MetricAccumulator.h"
 #include "profiler/FrameProfiler.h"
+#include "profiler/RenderProfiler.h"
 #include "profiler/ScenarioState.h"
 #include "trace/BoundedMpscQueue.h"
 #include "trace/TraceJson.h"
@@ -184,6 +185,52 @@ namespace
         std::filesystem::remove(profilerPath, removeError);
     }
 
+    void testRenderAggregation()
+    {
+        const auto path = uniqueTracePath("render-profiler");
+        std::error_code removeError;
+        std::filesystem::remove(path, removeError);
+
+        accelerator::trace::TraceWriter writer;
+        CHECK(writer.start(path));
+        accelerator::profiler::ScenarioState scenario;
+        (void)scenario.set("loaded-save-1");
+        accelerator::profiler::RenderProfiler profiler(writer, scenario);
+        using Boundary = accelerator::profiler::RenderTimingBoundary;
+        const auto start = std::chrono::steady_clock::time_point(std::chrono::seconds(20));
+
+        profiler.record(Boundary::kSubmissionBarrier, 4, start, 1);
+        profiler.record(Boundary::kPrimarySceneBody, 10, start, 1);
+        profiler.record(Boundary::kPrimaryRenderGroup, 20, start, 1);
+
+        profiler.record(Boundary::kSubmissionBarrier, 5, start + std::chrono::milliseconds(500), 2);
+        profiler.record(Boundary::kPrimarySceneBody, 11, start + std::chrono::milliseconds(500), 2);
+        profiler.record(Boundary::kPrimarySceneBody, 12, start + std::chrono::milliseconds(500), 2);
+        profiler.record(Boundary::kPrimaryRenderGroup, 25, start + std::chrono::milliseconds(500), 2);
+
+        profiler.record(Boundary::kSubmissionBarrier, 6, start + std::chrono::seconds(1), 3);
+        profiler.record(Boundary::kPrimarySceneBody, 13, start + std::chrono::seconds(1), 3);
+        profiler.record(Boundary::kPrimaryRenderGroup, 30, start + std::chrono::seconds(1), 3);
+        writer.stop();
+
+        const auto output = readFile(path);
+        const auto outer = lineContaining(output, "\"name\":\"primary_render_group_total\"");
+        const auto body = lineContaining(output, "\"name\":\"primary_scene_body_total\"");
+        const auto barrier = lineContaining(output, "\"name\":\"render_submission_barrier_wait\"");
+        CHECK(outer.find("\"frame_first\":1") != std::string_view::npos);
+        CHECK(outer.find("\"frame_last\":3") != std::string_view::npos);
+        CHECK(outer.find("\"count\":3") != std::string_view::npos);
+        CHECK(outer.find("\"total_ns\":75") != std::string_view::npos);
+        CHECK(outer.find("\"min_ns\":20") != std::string_view::npos);
+        CHECK(outer.find("\"max_ns\":30") != std::string_view::npos);
+        CHECK(body.find("\"count\":4") != std::string_view::npos);
+        CHECK(body.find("\"total_ns\":46") != std::string_view::npos);
+        CHECK(barrier.find("\"count\":3") != std::string_view::npos);
+        CHECK(barrier.find("\"total_ns\":15") != std::string_view::npos);
+        CHECK(barrier.find("\"scenario\":\"loaded-save-1\"") != std::string_view::npos);
+        std::filesystem::remove(path, removeError);
+    }
+
     void testHookValidation()
     {
         constexpr std::uintptr_t callsite = 0x1000;
@@ -309,6 +356,7 @@ int main()
     testFixedTextAndJson();
     testScenarioAndMetrics();
     testTraceWriterAndFrameAggregation();
+    testRenderAggregation();
     testHookValidation();
     testBoundedQueue();
     testMultiProducerQueue();

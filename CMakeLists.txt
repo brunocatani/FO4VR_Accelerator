@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 4.2)
 
 set(NAME "FO4VRAccelerator")
 set(FRIENDLY_NAME "FO4VR Accelerator")
-set(VERSION 0.1.2)
+set(VERSION 0.1.3)
 
 message(">>> Start build for '${NAME}' v${VERSION}")
 
@@ -151,6 +151,7 @@ if(BUILD_ACCELERATOR_TESTS)
   add_executable(FO4VRAcceleratorCoreTests
     "${ROOT_DIR}/tests/CoreTests.cpp"
     "${SOURCE_DIR}/profiler/FrameProfiler.cpp"
+    "${SOURCE_DIR}/profiler/RenderProfiler.cpp"
     "${SOURCE_DIR}/profiler/ScenarioState.cpp"
     "${SOURCE_DIR}/trace/TraceJson.cpp"
     "${SOURCE_DIR}/trace/TraceWriter.cpp"

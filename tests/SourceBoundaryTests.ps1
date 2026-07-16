@@ -22,6 +22,8 @@ function Reject-Text([string] $Content, [string] $Needle, [string] $Reason) {
 }
 
 $hook = Read-ProjectFile 'src/hooks/FrameBoundaryHook.cpp'
+$renderHooks = Read-ProjectFile 'src/hooks/RenderTimingHooks.cpp'
+$renderProfiler = Read-ProjectFile 'src/profiler/RenderProfiler.cpp'
 $d3d = Read-ProjectFile 'src/d3d/D3D11CapabilityProbe.cpp'
 $addresses = Read-ProjectFile 'src/runtime/VerifiedAddresses.h'
 $plugin = Read-ProjectFile 'src/PluginMain.cpp'
@@ -29,6 +31,7 @@ $writer = Read-ProjectFile 'src/trace/TraceWriter.h'
 
 foreach ($forbidden in @('logger::', 'std::ofstream', 'filesystem::', 'toJsonLine')) {
     Reject-Text $hook $forbidden 'the per-frame hook must not log, allocate trace strings, or perform file I/O'
+    Reject-Text $renderHooks $forbidden 'render timing hooks must not log, allocate trace strings, or perform file I/O'
 }
 
 foreach ($forbidden in @('CreateQuery', 'Begin(', 'End(', 'GetData(', 'Dispatch(', 'Draw(')) {
@@ -44,8 +47,23 @@ if ($hook.IndexOf('inspection.accepted()', [System.StringComparison]::Ordinal) -
     throw 'Hook validation appears after the patch write.'
 }
 
+Require-Text $renderHooks 'predecessor = reinterpret_cast<Function>(status.inspection.currentTarget);' 'each validated predecessor must be retained before patching'
+Require-Text $renderHooks 's_primaryRenderGroupOriginal, &primaryRenderGroupHook' 'the outer render hook must use its dedicated predecessor storage'
+Require-Text $renderHooks 's_primarySceneBodyOriginal, &primarySceneBodyHook' 'the scene-body hook must use its dedicated predecessor storage'
+Require-Text $renderHooks 's_submissionBarrierOriginal, &submissionBarrierHook' 'the barrier hook must use its dedicated predecessor storage'
+Require-Text $renderHooks 'status.inspection.accepted()' 'each render timer must reject an unverified callsite'
+Require-Text $renderHooks 'write_call<5>' 'render timers must patch only the verified E8 callsites'
+Reject-Text $renderHooks 'RENDER_SUBMISSION_THREAD_GLOBAL' 'the first render timing slice must not retain the engine queue object'
+Reject-Text $renderHooks 'submittedCount' 'the first render timing slice must not read queue counters concurrently'
+Require-Text $renderProfiler 'primary_render_group_total' 'outer primary-render time must be emitted as a distinct metric'
+Require-Text $renderProfiler 'primary_scene_body_total' 'inner scene-body time must be emitted as a distinct metric'
+Require-Text $renderProfiler 'render_submission_barrier_wait' 'the completion barrier must be emitted as a distinct metric'
+
 Require-Text $addresses '3FF7FF339409CCC335E62811196A1570' 'the exact verified executable identity must remain adjacent to the RVAs'
 Require-Text $addresses 'FRAME_BOUNDARY_CALL_RVA = 0x0D8405E' 'frame hook RVA drift requires a fresh binary audit'
+Require-Text $addresses 'PRIMARY_RENDER_GROUP_CALL_RVA = 0x0D844BC' 'outer primary-render hook RVA drift requires a fresh binary audit'
+Require-Text $addresses 'PRIMARY_SCENE_BODY_CALL_RVA = 0x0D87B52' 'scene-body hook RVA drift requires a fresh binary audit'
+Require-Text $addresses 'RENDER_SUBMISSION_BARRIER_CALL_RVA = 0x284EC8F' 'submission-barrier hook RVA drift requires a fresh binary audit'
 Require-Text $addresses 'D3D11_DEVICE_GLOBAL_RVA = 0x60F3CF0' 'device global drift requires a fresh binary audit'
 Require-Text $addresses 'D3D11_IMMEDIATE_CONTEXT_GLOBAL_RVA = 0x60F3D08' 'context global drift requires a fresh binary audit'
 Require-Text $plugin 'REL::Module::get().version()' 'the executable file version, not F4SEVR compatibility metadata, must gate exact RVAs'

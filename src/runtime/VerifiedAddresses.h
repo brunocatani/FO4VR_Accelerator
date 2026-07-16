@@ -10,6 +10,12 @@ namespace accelerator::verified
     // Re-verified from raw disassembly and disk bytes on 2026-07-16.
     inline constexpr std::uintptr_t FRAME_BOUNDARY_CALL_RVA = 0x0D8405E;
     inline constexpr std::uintptr_t FRAME_BOUNDARY_VANILLA_TARGET_RVA = 0x0D3C820;
+    inline constexpr std::uintptr_t PRIMARY_RENDER_GROUP_CALL_RVA = 0x0D844BC;
+    inline constexpr std::uintptr_t PRIMARY_RENDER_GROUP_VANILLA_TARGET_RVA = 0x0D831F0;
+    inline constexpr std::uintptr_t PRIMARY_SCENE_BODY_CALL_RVA = 0x0D87B52;
+    inline constexpr std::uintptr_t PRIMARY_SCENE_BODY_VANILLA_TARGET_RVA = 0x284E9E0;
+    inline constexpr std::uintptr_t RENDER_SUBMISSION_BARRIER_CALL_RVA = 0x284EC8F;
+    inline constexpr std::uintptr_t RENDER_SUBMISSION_BARRIER_VANILLA_TARGET_RVA = 0x28BBAC0;
     inline constexpr std::uintptr_t D3D11_DEVICE_GLOBAL_RVA = 0x60F3CF0;
     inline constexpr std::uintptr_t D3D11_IMMEDIATE_CONTEXT_GLOBAL_RVA = 0x60F3D08;
 
@@ -21,5 +27,34 @@ namespace accelerator::verified
     inline constexpr std::array<std::uint8_t, 16> FRAME_BOUNDARY_VANILLA_TARGET_PREFIX{
         0x0F, 0x0D, 0x89, 0xCC, 0x07, 0x00, 0x00, 0x8B,
         0x81, 0xCC, 0x07, 0x00, 0x00, 0x0F, 0x1F, 0x00
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> PRIMARY_RENDER_GROUP_SUFFIX{
+        0xE8, 0x9A, 0xFF, 0xF7, 0xFF, 0x83, 0x3D, 0xB3,
+        0xA3, 0xBA, 0x02, 0x02, 0x74, 0x13, 0x48, 0x8D
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> PRIMARY_RENDER_GROUP_VANILLA_TARGET_PREFIX{
+        0x48, 0x8B, 0xC4, 0x48, 0x89, 0x48, 0x08, 0x57,
+        0x48, 0x81, 0xEC, 0xB0, 0x01, 0x00, 0x00, 0x48
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> PRIMARY_SCENE_BODY_SUFFIX{
+        0x40, 0x84, 0xFF, 0x74, 0x0D, 0xBA, 0x11, 0x00,
+        0x00, 0x00, 0x8D, 0x4A, 0xF0, 0xE8, 0x17, 0x8D
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> PRIMARY_SCENE_BODY_VANILLA_TARGET_PREFIX{
+        0x48, 0x8B, 0xC4, 0x56, 0x48, 0x83, 0xEC, 0x70,
+        0x48, 0x89, 0x58, 0x08, 0xF3, 0x48, 0x0F, 0x2C
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_SUBMISSION_BARRIER_SUFFIX{
+        0x48, 0x39, 0x2D, 0x6D, 0x7F, 0x03, 0x04, 0x48,
+        0x8B, 0x9C, 0x24, 0x80, 0x00, 0x00, 0x00, 0x74
+    };
+
+    inline constexpr std::array<std::uint8_t, 9> RENDER_SUBMISSION_BARRIER_VANILLA_TARGET_PREFIX{
+        0x48, 0x83, 0xC1, 0x50, 0xE9, 0x37, 0xE1, 0x00, 0x00
     };
 }

@@ -1,0 +1,37 @@
+#pragma once
+
+#include "hooks/HookValidation.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+namespace accelerator::hooks
+{
+    enum class RenderTimingHookBoundary : std::uint8_t
+    {
+        kPrimaryRenderGroup,
+        kPrimarySceneBody,
+        kSubmissionBarrier,
+        kCount
+    };
+
+    struct RenderTimingBoundaryStatus
+    {
+        RenderTimingHookBoundary boundary{};
+        CallsiteInspection inspection{};
+        bool installed{};
+    };
+
+    struct RenderTimingHookSetStatus
+    {
+        static constexpr auto BOUNDARY_COUNT = static_cast<std::size_t>(RenderTimingHookBoundary::kCount);
+        std::array<RenderTimingBoundaryStatus, BOUNDARY_COUNT> boundaries{};
+
+        [[nodiscard]] bool accepted() const noexcept;
+        [[nodiscard]] bool installed() const noexcept;
+    };
+
+    [[nodiscard]] RenderTimingHookSetStatus inspectRenderTimingHooks() noexcept;
+    [[nodiscard]] RenderTimingHookSetStatus installRenderTimingHooks() noexcept;
+}

@@ -71,7 +71,14 @@ namespace accelerator::hooks
         // trampoline reports an unexpected return value after writing, the hook can
         // still forward safely instead of swallowing the engine call.
         s_original = reinterpret_cast<OriginalFunction>(inspection.currentTarget);
-        const auto original = trampoline.write_call<5>(callsite, frameBoundaryHook);
+        std::uintptr_t original{};
+        try {
+            original = trampoline.write_call<5>(callsite, frameBoundaryHook);
+        } catch (...) {
+            // If the write completed before the trampoline reported failure,
+            // s_original already preserves the validated predecessor.
+            return { { CallsiteVerdict::kInvalidTarget, inspection.currentTarget }, false };
+        }
         if (original != inspection.currentTarget || !runtime::isExecutableAddress(original)) {
             return { { CallsiteVerdict::kInvalidTarget, original }, false };
         }

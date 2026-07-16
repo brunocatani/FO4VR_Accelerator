@@ -14,7 +14,8 @@ namespace accelerator::runtime
     }
 
     AcceleratorRuntime::AcceleratorRuntime() noexcept :
-        _frameProfiler(_writer, _scenario)
+        _frameProfiler(_writer, _scenario),
+        _renderProfiler(_writer, _scenario)
     {}
 
     AcceleratorRuntime::~AcceleratorRuntime()
@@ -82,6 +83,14 @@ namespace accelerator::runtime
         }
     }
 
+    void AcceleratorRuntime::recordRenderTiming(const profiler::RenderTimingBoundary boundary,
+        const std::uint64_t nanoseconds, const std::chrono::steady_clock::time_point completedAt) noexcept
+    {
+        if (_running) {
+            _renderProfiler.record(boundary, nanoseconds, completedAt, _frameProfiler.frameCount());
+        }
+    }
+
     void AcceleratorRuntime::emitDiagnostic(const std::string_view name, const std::string_view detail, const std::uint64_t value) noexcept
     {
         if (!_running) {
@@ -104,6 +113,7 @@ namespace accelerator::runtime
     {
         const auto scenario = _scenario.set(name);
         _frameProfiler.resetForScenarioTransition();
+        _renderProfiler.resetForScenarioTransition();
 
         trace::TraceRecord record{};
         record.kind = trace::RecordKind::kLifecycle;
