@@ -12,6 +12,11 @@ namespace accelerator::hooks
     {
         kPrimaryRenderGroup,
         kPrimarySceneBody,
+        kProducerGroup1,
+        kProducerGroup2,
+        kProducerGroup3,
+        kProducerGroup4,
+        kProducerGroup5,
         kSubmissionBarrier,
         kCount
     };

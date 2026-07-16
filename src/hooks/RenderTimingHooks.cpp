@@ -18,10 +18,12 @@ namespace accelerator::hooks
     {
         using PrimaryRenderGroup = void (*)(void* owner);
         using PrimarySceneBody = void (*)();
+        using RenderProducer = void (*)();
         using SubmissionBarrier = void (*)(void* submissionThread);
 
         PrimaryRenderGroup s_primaryRenderGroupOriginal{};
         PrimarySceneBody s_primarySceneBodyOriginal{};
+        std::array<RenderProducer, 5> s_renderProducerOriginal{};
         SubmissionBarrier s_submissionBarrierOriginal{};
         RenderTimingHookSetStatus s_installStatus{};
         bool s_installAttempted{};
@@ -76,6 +78,66 @@ namespace accelerator::hooks
             };
         }
 
+        RenderTimingBoundaryStatus inspectProducerGroup1() noexcept
+        {
+            return {
+                RenderTimingHookBoundary::kProducerGroup1,
+                inspectCallsite(verified::RENDER_PRODUCER_GROUP_1_CALL_RVA,
+                    verified::RENDER_PRODUCER_GROUP_1_VANILLA_TARGET_RVA,
+                    verified::RENDER_PRODUCER_GROUP_1_SUFFIX,
+                    verified::RENDER_PRODUCER_GROUP_1_VANILLA_TARGET_PREFIX),
+                false
+            };
+        }
+
+        RenderTimingBoundaryStatus inspectProducerGroup2() noexcept
+        {
+            return {
+                RenderTimingHookBoundary::kProducerGroup2,
+                inspectCallsite(verified::RENDER_PRODUCER_GROUP_2_CALL_RVA,
+                    verified::RENDER_PRODUCER_GROUP_2_VANILLA_TARGET_RVA,
+                    verified::RENDER_PRODUCER_GROUP_2_SUFFIX,
+                    verified::RENDER_PRODUCER_GROUP_2_VANILLA_TARGET_PREFIX),
+                false
+            };
+        }
+
+        RenderTimingBoundaryStatus inspectProducerGroup3() noexcept
+        {
+            return {
+                RenderTimingHookBoundary::kProducerGroup3,
+                inspectCallsite(verified::RENDER_PRODUCER_GROUP_3_CALL_RVA,
+                    verified::RENDER_PRODUCER_GROUP_3_VANILLA_TARGET_RVA,
+                    verified::RENDER_PRODUCER_GROUP_3_SUFFIX,
+                    verified::RENDER_PRODUCER_GROUP_3_VANILLA_TARGET_PREFIX),
+                false
+            };
+        }
+
+        RenderTimingBoundaryStatus inspectProducerGroup4() noexcept
+        {
+            return {
+                RenderTimingHookBoundary::kProducerGroup4,
+                inspectCallsite(verified::RENDER_PRODUCER_GROUP_4_CALL_RVA,
+                    verified::RENDER_PRODUCER_GROUP_4_VANILLA_TARGET_RVA,
+                    verified::RENDER_PRODUCER_GROUP_4_SUFFIX,
+                    verified::RENDER_PRODUCER_GROUP_4_VANILLA_TARGET_PREFIX),
+                false
+            };
+        }
+
+        RenderTimingBoundaryStatus inspectProducerGroup5() noexcept
+        {
+            return {
+                RenderTimingHookBoundary::kProducerGroup5,
+                inspectCallsite(verified::RENDER_PRODUCER_GROUP_5_CALL_RVA,
+                    verified::RENDER_PRODUCER_GROUP_5_VANILLA_TARGET_RVA,
+                    verified::RENDER_PRODUCER_GROUP_5_SUFFIX,
+                    verified::RENDER_PRODUCER_GROUP_5_VANILLA_TARGET_PREFIX),
+                false
+            };
+        }
+
         RenderTimingBoundaryStatus inspectSubmissionBarrier() noexcept
         {
             return {
@@ -119,6 +181,20 @@ namespace accelerator::hooks
             s_primarySceneBodyOriginal();
             const auto end = std::chrono::steady_clock::now();
             recordElapsed(profiler::RenderTimingBoundary::kPrimarySceneBody, start, end);
+        }
+
+        template <std::size_t Index, profiler::RenderTimingBoundary Boundary>
+        void renderProducerHook() noexcept
+        {
+            static_assert(Index < s_renderProducerOriginal.size());
+            const auto predecessor = s_renderProducerOriginal[Index];
+            if (!predecessor) {
+                return;
+            }
+            const auto start = std::chrono::steady_clock::now();
+            predecessor();
+            const auto end = std::chrono::steady_clock::now();
+            recordElapsed(Boundary, start, end);
         }
 
         void submissionBarrierHook(void* const submissionThread) noexcept
@@ -178,6 +254,11 @@ namespace accelerator::hooks
         return { {
             inspectPrimaryRenderGroup(),
             inspectPrimarySceneBody(),
+            inspectProducerGroup1(),
+            inspectProducerGroup2(),
+            inspectProducerGroup3(),
+            inspectProducerGroup4(),
+            inspectProducerGroup5(),
             inspectSubmissionBarrier()
         } };
     }
@@ -197,7 +278,17 @@ namespace accelerator::hooks
             s_primaryRenderGroupOriginal, &primaryRenderGroupHook);
         installBoundary<PrimarySceneBody>(s_installStatus.boundaries[1], verified::PRIMARY_SCENE_BODY_CALL_RVA,
             s_primarySceneBodyOriginal, &primarySceneBodyHook);
-        installBoundary<SubmissionBarrier>(s_installStatus.boundaries[2], verified::RENDER_SUBMISSION_BARRIER_CALL_RVA,
+        installBoundary<RenderProducer>(s_installStatus.boundaries[2], verified::RENDER_PRODUCER_GROUP_1_CALL_RVA,
+            s_renderProducerOriginal[0], &renderProducerHook<0, profiler::RenderTimingBoundary::kProducerGroup1>);
+        installBoundary<RenderProducer>(s_installStatus.boundaries[3], verified::RENDER_PRODUCER_GROUP_2_CALL_RVA,
+            s_renderProducerOriginal[1], &renderProducerHook<1, profiler::RenderTimingBoundary::kProducerGroup2>);
+        installBoundary<RenderProducer>(s_installStatus.boundaries[4], verified::RENDER_PRODUCER_GROUP_3_CALL_RVA,
+            s_renderProducerOriginal[2], &renderProducerHook<2, profiler::RenderTimingBoundary::kProducerGroup3>);
+        installBoundary<RenderProducer>(s_installStatus.boundaries[5], verified::RENDER_PRODUCER_GROUP_4_CALL_RVA,
+            s_renderProducerOriginal[3], &renderProducerHook<3, profiler::RenderTimingBoundary::kProducerGroup4>);
+        installBoundary<RenderProducer>(s_installStatus.boundaries[6], verified::RENDER_PRODUCER_GROUP_5_CALL_RVA,
+            s_renderProducerOriginal[4], &renderProducerHook<4, profiler::RenderTimingBoundary::kProducerGroup5>);
+        installBoundary<SubmissionBarrier>(s_installStatus.boundaries[7], verified::RENDER_SUBMISSION_BARRIER_CALL_RVA,
             s_submissionBarrierOriginal, &submissionBarrierHook);
         return s_installStatus;
     }

@@ -199,15 +199,30 @@ namespace
         using Boundary = accelerator::profiler::RenderTimingBoundary;
         const auto start = std::chrono::steady_clock::time_point(std::chrono::seconds(20));
 
+        profiler.record(Boundary::kProducerGroup1, 1, start, 1);
+        profiler.record(Boundary::kProducerGroup2, 2, start, 1);
+        profiler.record(Boundary::kProducerGroup3, 3, start, 1);
+        profiler.record(Boundary::kProducerGroup4, 4, start, 1);
+        profiler.record(Boundary::kProducerGroup5, 5, start, 1);
         profiler.record(Boundary::kSubmissionBarrier, 4, start, 1);
         profiler.record(Boundary::kPrimarySceneBody, 10, start, 1);
         profiler.record(Boundary::kPrimaryRenderGroup, 20, start, 1);
 
+        profiler.record(Boundary::kProducerGroup1, 6, start + std::chrono::milliseconds(500), 2);
+        profiler.record(Boundary::kProducerGroup2, 7, start + std::chrono::milliseconds(500), 2);
+        profiler.record(Boundary::kProducerGroup3, 8, start + std::chrono::milliseconds(500), 2);
+        profiler.record(Boundary::kProducerGroup4, 9, start + std::chrono::milliseconds(500), 2);
+        profiler.record(Boundary::kProducerGroup5, 10, start + std::chrono::milliseconds(500), 2);
         profiler.record(Boundary::kSubmissionBarrier, 5, start + std::chrono::milliseconds(500), 2);
         profiler.record(Boundary::kPrimarySceneBody, 11, start + std::chrono::milliseconds(500), 2);
         profiler.record(Boundary::kPrimarySceneBody, 12, start + std::chrono::milliseconds(500), 2);
         profiler.record(Boundary::kPrimaryRenderGroup, 25, start + std::chrono::milliseconds(500), 2);
 
+        profiler.record(Boundary::kProducerGroup1, 11, start + std::chrono::seconds(1), 3);
+        profiler.record(Boundary::kProducerGroup2, 12, start + std::chrono::seconds(1), 3);
+        profiler.record(Boundary::kProducerGroup3, 13, start + std::chrono::seconds(1), 3);
+        profiler.record(Boundary::kProducerGroup4, 14, start + std::chrono::seconds(1), 3);
+        profiler.record(Boundary::kProducerGroup5, 15, start + std::chrono::seconds(1), 3);
         profiler.record(Boundary::kSubmissionBarrier, 6, start + std::chrono::seconds(1), 3);
         profiler.record(Boundary::kPrimarySceneBody, 13, start + std::chrono::seconds(1), 3);
         profiler.record(Boundary::kPrimaryRenderGroup, 30, start + std::chrono::seconds(1), 3);
@@ -216,6 +231,11 @@ namespace
         const auto output = readFile(path);
         const auto outer = lineContaining(output, "\"name\":\"primary_render_group_total\"");
         const auto body = lineContaining(output, "\"name\":\"primary_scene_body_total\"");
+        const auto producer1 = lineContaining(output, "\"name\":\"render_producer_group_1_total\"");
+        const auto producer2 = lineContaining(output, "\"name\":\"render_producer_group_2_total\"");
+        const auto producer3 = lineContaining(output, "\"name\":\"render_producer_group_3_total\"");
+        const auto producer4 = lineContaining(output, "\"name\":\"render_producer_group_4_total\"");
+        const auto producer5 = lineContaining(output, "\"name\":\"render_producer_group_5_total\"");
         const auto barrier = lineContaining(output, "\"name\":\"render_submission_barrier_wait\"");
         CHECK(outer.find("\"frame_first\":1") != std::string_view::npos);
         CHECK(outer.find("\"frame_last\":3") != std::string_view::npos);
@@ -225,6 +245,12 @@ namespace
         CHECK(outer.find("\"max_ns\":30") != std::string_view::npos);
         CHECK(body.find("\"count\":4") != std::string_view::npos);
         CHECK(body.find("\"total_ns\":46") != std::string_view::npos);
+        CHECK(producer1.find("\"count\":3") != std::string_view::npos);
+        CHECK(producer1.find("\"total_ns\":18") != std::string_view::npos);
+        CHECK(producer2.find("\"total_ns\":21") != std::string_view::npos);
+        CHECK(producer3.find("\"total_ns\":24") != std::string_view::npos);
+        CHECK(producer4.find("\"total_ns\":27") != std::string_view::npos);
+        CHECK(producer5.find("\"total_ns\":30") != std::string_view::npos);
         CHECK(barrier.find("\"count\":3") != std::string_view::npos);
         CHECK(barrier.find("\"total_ns\":15") != std::string_view::npos);
         CHECK(barrier.find("\"scenario\":\"loaded-save-1\"") != std::string_view::npos);

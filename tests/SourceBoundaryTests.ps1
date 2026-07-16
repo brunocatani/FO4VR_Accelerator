@@ -50,6 +50,10 @@ if ($hook.IndexOf('inspection.accepted()', [System.StringComparison]::Ordinal) -
 Require-Text $renderHooks 'predecessor = reinterpret_cast<Function>(status.inspection.currentTarget);' 'each validated predecessor must be retained before patching'
 Require-Text $renderHooks 's_primaryRenderGroupOriginal, &primaryRenderGroupHook' 'the outer render hook must use its dedicated predecessor storage'
 Require-Text $renderHooks 's_primarySceneBodyOriginal, &primarySceneBodyHook' 'the scene-body hook must use its dedicated predecessor storage'
+Require-Text $renderHooks 'using RenderProducer = void (*)();' 'blind raw-disassembly verification established parameterless producer ABIs'
+for ($index = 0; $index -lt 5; ++$index) {
+    Require-Text $renderHooks "s_renderProducerOriginal[$index], &renderProducerHook<$index," 'every producer hook must retain and forward its own predecessor'
+}
 Require-Text $renderHooks 's_submissionBarrierOriginal, &submissionBarrierHook' 'the barrier hook must use its dedicated predecessor storage'
 Require-Text $renderHooks 'status.inspection.accepted()' 'each render timer must reject an unverified callsite'
 Require-Text $renderHooks 'write_call<5>' 'render timers must patch only the verified E8 callsites'
@@ -57,12 +61,20 @@ Reject-Text $renderHooks 'RENDER_SUBMISSION_THREAD_GLOBAL' 'the first render tim
 Reject-Text $renderHooks 'submittedCount' 'the first render timing slice must not read queue counters concurrently'
 Require-Text $renderProfiler 'primary_render_group_total' 'outer primary-render time must be emitted as a distinct metric'
 Require-Text $renderProfiler 'primary_scene_body_total' 'inner scene-body time must be emitted as a distinct metric'
+for ($group = 1; $group -le 5; ++$group) {
+    Require-Text $renderProfiler "render_producer_group_${group}_total" 'each neutral producer group must be emitted as a distinct metric'
+}
 Require-Text $renderProfiler 'render_submission_barrier_wait' 'the completion barrier must be emitted as a distinct metric'
 
 Require-Text $addresses '3FF7FF339409CCC335E62811196A1570' 'the exact verified executable identity must remain adjacent to the RVAs'
 Require-Text $addresses 'FRAME_BOUNDARY_CALL_RVA = 0x0D8405E' 'frame hook RVA drift requires a fresh binary audit'
 Require-Text $addresses 'PRIMARY_RENDER_GROUP_CALL_RVA = 0x0D844BC' 'outer primary-render hook RVA drift requires a fresh binary audit'
 Require-Text $addresses 'PRIMARY_SCENE_BODY_CALL_RVA = 0x0D87B52' 'scene-body hook RVA drift requires a fresh binary audit'
+Require-Text $addresses 'RENDER_PRODUCER_GROUP_1_CALL_RVA = 0x284EC5F' 'producer-group-1 hook RVA drift requires a fresh binary audit'
+Require-Text $addresses 'RENDER_PRODUCER_GROUP_2_CALL_RVA = 0x284EC64' 'producer-group-2 hook RVA drift requires a fresh binary audit'
+Require-Text $addresses 'RENDER_PRODUCER_GROUP_3_CALL_RVA = 0x284EC73' 'producer-group-3 hook RVA drift requires a fresh binary audit'
+Require-Text $addresses 'RENDER_PRODUCER_GROUP_4_CALL_RVA = 0x284EC82' 'producer-group-4 hook RVA drift requires a fresh binary audit'
+Require-Text $addresses 'RENDER_PRODUCER_GROUP_5_CALL_RVA = 0x284EC87' 'producer-group-5 hook RVA drift requires a fresh binary audit'
 Require-Text $addresses 'RENDER_SUBMISSION_BARRIER_CALL_RVA = 0x284EC8F' 'submission-barrier hook RVA drift requires a fresh binary audit'
 Require-Text $addresses 'D3D11_DEVICE_GLOBAL_RVA = 0x60F3CF0' 'device global drift requires a fresh binary audit'
 Require-Text $addresses 'D3D11_IMMEDIATE_CONTEXT_GLOBAL_RVA = 0x60F3D08' 'context global drift requires a fresh binary audit'

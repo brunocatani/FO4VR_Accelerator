@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 4.2)
 
 set(NAME "FO4VRAccelerator")
 set(FRIENDLY_NAME "FO4VR Accelerator")
-set(VERSION 0.1.3)
+set(VERSION 0.1.4)
 
 message(">>> Start build for '${NAME}' v${VERSION}")
 

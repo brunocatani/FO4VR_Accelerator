@@ -37,6 +37,16 @@ namespace
             return "primary_render_group";
         case Boundary::kPrimarySceneBody:
             return "primary_scene_body";
+        case Boundary::kProducerGroup1:
+            return "render_producer_group_1";
+        case Boundary::kProducerGroup2:
+            return "render_producer_group_2";
+        case Boundary::kProducerGroup3:
+            return "render_producer_group_3";
+        case Boundary::kProducerGroup4:
+            return "render_producer_group_4";
+        case Boundary::kProducerGroup5:
+            return "render_producer_group_5";
         case Boundary::kSubmissionBarrier:
             return "render_submission_barrier";
         default:

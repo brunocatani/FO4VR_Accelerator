@@ -50,6 +50,16 @@ namespace accelerator::profiler
             return "primary_render_group_total";
         case RenderTimingBoundary::kPrimarySceneBody:
             return "primary_scene_body_total";
+        case RenderTimingBoundary::kProducerGroup1:
+            return "render_producer_group_1_total";
+        case RenderTimingBoundary::kProducerGroup2:
+            return "render_producer_group_2_total";
+        case RenderTimingBoundary::kProducerGroup3:
+            return "render_producer_group_3_total";
+        case RenderTimingBoundary::kProducerGroup4:
+            return "render_producer_group_4_total";
+        case RenderTimingBoundary::kProducerGroup5:
+            return "render_producer_group_5_total";
         case RenderTimingBoundary::kSubmissionBarrier:
             return "render_submission_barrier_wait";
         default:

@@ -14,6 +14,16 @@ namespace accelerator::verified
     inline constexpr std::uintptr_t PRIMARY_RENDER_GROUP_VANILLA_TARGET_RVA = 0x0D831F0;
     inline constexpr std::uintptr_t PRIMARY_SCENE_BODY_CALL_RVA = 0x0D87B52;
     inline constexpr std::uintptr_t PRIMARY_SCENE_BODY_VANILLA_TARGET_RVA = 0x284E9E0;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_1_CALL_RVA = 0x284EC5F;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_1_VANILLA_TARGET_RVA = 0x2845320;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_CALL_RVA = 0x284EC64;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_VANILLA_TARGET_RVA = 0x2846D60;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_3_CALL_RVA = 0x284EC73;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_3_VANILLA_TARGET_RVA = 0x284BD00;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_4_CALL_RVA = 0x284EC82;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_4_VANILLA_TARGET_RVA = 0x284D680;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_5_CALL_RVA = 0x284EC87;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_5_VANILLA_TARGET_RVA = 0x284E060;
     inline constexpr std::uintptr_t RENDER_SUBMISSION_BARRIER_CALL_RVA = 0x284EC8F;
     inline constexpr std::uintptr_t RENDER_SUBMISSION_BARRIER_VANILLA_TARGET_RVA = 0x28BBAC0;
     inline constexpr std::uintptr_t D3D11_DEVICE_GLOBAL_RVA = 0x60F3CF0;
@@ -47,6 +57,56 @@ namespace accelerator::verified
     inline constexpr std::array<std::uint8_t, 16> PRIMARY_SCENE_BODY_VANILLA_TARGET_PREFIX{
         0x48, 0x8B, 0xC4, 0x56, 0x48, 0x83, 0xEC, 0x70,
         0x48, 0x89, 0x58, 0x08, 0xF3, 0x48, 0x0F, 0x2C
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_1_SUFFIX{
+        0xE8, 0xF7, 0x80, 0xFF, 0xFF, 0x33, 0xD2, 0x48,
+        0x8B, 0xCB, 0xE8, 0xDD, 0xD3, 0x06, 0x00, 0xE8
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_1_VANILLA_TARGET_PREFIX{
+        0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x6C,
+        0x24, 0x10, 0x48, 0x89, 0x74, 0x24, 0x18, 0x57
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_SUFFIX{
+        0x33, 0xD2, 0x48, 0x8B, 0xCB, 0xE8, 0xDD, 0xD3,
+        0x06, 0x00, 0xE8, 0x88, 0xD0, 0xFF, 0xFF, 0xB2
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_VANILLA_TARGET_PREFIX{
+        0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x54, 0x41,
+        0x55, 0x41, 0x56, 0x41, 0x57, 0x48, 0x8D, 0xAC
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_3_SUFFIX{
+        0xB2, 0x01, 0x48, 0x8B, 0xCB, 0xE8, 0xCE, 0xD3,
+        0x06, 0x00, 0xE8, 0xF9, 0xE9, 0xFF, 0xFF, 0xE8
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_3_VANILLA_TARGET_PREFIX{
+        0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x54, 0x41,
+        0x55, 0x41, 0x56, 0x48, 0x8D, 0xAC, 0x24, 0xD0
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_4_SUFFIX{
+        0xE8, 0xD4, 0xF3, 0xFF, 0xFF, 0x48, 0x8B, 0xCB,
+        0xE8, 0x2C, 0xCE, 0x06, 0x00, 0x48, 0x39, 0x2D
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_4_VANILLA_TARGET_PREFIX{
+        0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x6C,
+        0x24, 0x18, 0x48, 0x89, 0x74, 0x24, 0x20, 0x57
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_5_SUFFIX{
+        0x48, 0x8B, 0xCB, 0xE8, 0x2C, 0xCE, 0x06, 0x00,
+        0x48, 0x39, 0x2D, 0x6D, 0x7F, 0x03, 0x04, 0x48
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_5_VANILLA_TARGET_PREFIX{
+        0x40, 0x57, 0x48, 0x81, 0xEC, 0x10, 0x04, 0x00,
+        0x00, 0x4C, 0x8B, 0x05, 0x68, 0x7D, 0x03, 0x04
     };
 
     inline constexpr std::array<std::uint8_t, 16> RENDER_SUBMISSION_BARRIER_SUFFIX{
