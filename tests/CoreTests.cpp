@@ -1,4 +1,5 @@
 #include "hooks/HookValidation.h"
+#include "hooks/Manager4TailTracker.h"
 #include "profiler/MetricAccumulator.h"
 #include "profiler/FrameProfiler.h"
 #include "profiler/RenderProfiler.h"
@@ -185,6 +186,79 @@ namespace
         std::filesystem::remove(profilerPath, removeError);
     }
 
+    void testManager4TailTracker()
+    {
+        using Tracker = accelerator::hooks::Manager4TailTracker;
+        using InputClass = accelerator::hooks::Manager4TailInputClass;
+        using Begin = Tracker::ParentBeginResult;
+        using Child = Tracker::ChildCompletionResult;
+        using Outcome = Tracker::ParentCompletionOutcome;
+        const auto at = [](const std::int64_t nanoseconds) {
+            return std::chrono::steady_clock::time_point(std::chrono::nanoseconds(nanoseconds));
+        };
+
+        CHECK(accelerator::hooks::classifyManager4TailInput(0x3, 2) == InputClass::kMask3Mode2);
+        CHECK(accelerator::hooks::classifyManager4TailInput(0x3, 3) == InputClass::kMask3Mode3);
+        CHECK(accelerator::hooks::classifyManager4TailInput(0x5, 2) == InputClass::kMask5Mode2);
+        CHECK(accelerator::hooks::classifyManager4TailInput(0x5, 3) == InputClass::kMask5Mode3);
+        CHECK(accelerator::hooks::classifyManager4TailInput(0x9, 2) == InputClass::kMask9Mode2);
+        CHECK(accelerator::hooks::classifyManager4TailInput(0x9, 3) == InputClass::kMask9Mode3);
+        CHECK(accelerator::hooks::classifyManager4TailInput(0xF, 2) == InputClass::kMaskFMode2);
+        CHECK(accelerator::hooks::classifyManager4TailInput(0xF, 3) == InputClass::kMaskFMode3);
+        CHECK(accelerator::hooks::classifyManager4TailInput(0xF, 4) == InputClass::kUnexpected);
+        CHECK(accelerator::hooks::classifyManager4TailInput(0x7, 2) == InputClass::kUnexpected);
+
+        Tracker tracker;
+        CHECK(tracker.beginParent(0x3, 2) == Begin::kTracked);
+        tracker.beginChild();
+        CHECK(tracker.completeChild(at(10)) == Child::kFirstOuterChild);
+        const auto sample = tracker.completeParent(at(25));
+        CHECK(sample.outcome == Outcome::kSample);
+        CHECK(sample.tailStart == at(10));
+        CHECK(sample.selectionMask == 0x3);
+        CHECK(sample.mode == 2);
+
+        CHECK(tracker.beginParent(0x5, 3) == Begin::kTracked);
+        CHECK(tracker.completeParent(at(30)).outcome == Outcome::kNoChild);
+
+        CHECK(tracker.beginParent(0x9, 2) == Begin::kTracked);
+        tracker.beginChild();
+        CHECK(tracker.completeChild(at(40)) == Child::kFirstOuterChild);
+        tracker.beginChild();
+        CHECK(tracker.completeChild(at(41)) == Child::kMultipleOuterChildren);
+        CHECK(tracker.completeParent(at(50)).outcome == Outcome::kInvalidMultipleChildren);
+
+        CHECK(tracker.beginParent(0x3, 2) == Begin::kTracked);
+        tracker.beginChild();
+        CHECK(tracker.beginParent(0xF, 3) == Begin::kTracked);
+        tracker.beginChild();
+        CHECK(tracker.completeChild(at(60)) == Child::kFirstOuterChild);
+        const auto nested = tracker.completeParent(at(70));
+        CHECK(nested.outcome == Outcome::kSample);
+        CHECK(nested.selectionMask == 0xF);
+        CHECK(tracker.completeChild(at(80)) == Child::kFirstOuterChild);
+        const auto outer = tracker.completeParent(at(90));
+        CHECK(outer.outcome == Outcome::kSample);
+        CHECK(outer.selectionMask == 0x3);
+
+        for (std::size_t depth = 0; depth < Tracker::MAX_PARENT_DEPTH; ++depth) {
+            CHECK(tracker.beginParent(0x3, 2) == Begin::kTracked);
+        }
+        CHECK(tracker.beginParent(0x3, 2) == Begin::kStackOverflow);
+        CHECK(tracker.completeParent(at(100)).outcome == Outcome::kOverflowSuppressed);
+        for (std::size_t depth = 0; depth < Tracker::MAX_PARENT_DEPTH; ++depth) {
+            CHECK(tracker.completeParent(at(100)).outcome == Outcome::kNoChild);
+        }
+
+        CHECK(tracker.completeChild(at(100)) == Child::kDepthUnderflow);
+        CHECK(tracker.completeParent(at(100)).outcome == Outcome::kFrameMismatch);
+
+        CHECK(tracker.beginParent(0xF, 2) == Begin::kTracked);
+        tracker.beginChild();
+        CHECK(tracker.completeChild(at(200)) == Child::kFirstOuterChild);
+        CHECK(tracker.completeParent(at(199)).outcome == Outcome::kTimestampRegression);
+    }
+
     void testRenderAggregation()
     {
         const auto path = uniqueTracePath("render-profiler");
@@ -197,6 +271,7 @@ namespace
         (void)scenario.set("loaded-save-1");
         accelerator::profiler::RenderProfiler profiler(writer, scenario);
         using Boundary = accelerator::profiler::RenderTimingBoundary;
+        using Counter = accelerator::profiler::RenderCounterBoundary;
         const auto start = std::chrono::steady_clock::time_point(std::chrono::seconds(20));
 
         profiler.record(Boundary::kProducerGroup1, 1, start, 1);
@@ -211,6 +286,20 @@ namespace
         profiler.record(Boundary::kProducerGroup2ManagerCall4PriorWorkDrain, 111, start, 1);
         profiler.record(Boundary::kProducerGroup2ManagerCall4RecordProcessPublish, 112, start, 1);
         profiler.record(Boundary::kProducerGroup2ManagerCall4DirectRecordProcess, 113, start, 1);
+        profiler.record(Boundary::kProducerGroup2ManagerCall4SelectedLaneProcessTail, 114, start, 1);
+        profiler.record(Boundary::kProducerGroup2ManagerCall4TailMask3Mode2, 115, start, 1);
+        profiler.record(Boundary::kProducerGroup2ManagerCall4TailMask3Mode3, 116, start, 1);
+        profiler.record(Boundary::kProducerGroup2ManagerCall4TailMask5Mode2, 117, start, 1);
+        profiler.record(Boundary::kProducerGroup2ManagerCall4TailMask5Mode3, 118, start, 1);
+        profiler.record(Boundary::kProducerGroup2ManagerCall4TailMask9Mode2, 119, start, 1);
+        profiler.record(Boundary::kProducerGroup2ManagerCall4TailMask9Mode3, 120, start, 1);
+        profiler.record(Boundary::kProducerGroup2ManagerCall4TailMaskFMode2, 121, start, 1);
+        profiler.record(Boundary::kProducerGroup2ManagerCall4TailMaskFMode3, 122, start, 1);
+        profiler.record(Boundary::kProducerGroup2ManagerCall4TailUnexpectedInput, 123, start, 1);
+        profiler.recordCounter(Counter::kManagerCall4TailStackOverflow, 2, start, 1);
+        profiler.recordCounter(Counter::kManagerCall4TailChildDepthUnderflow, 3, start, 1);
+        profiler.recordCounter(Counter::kManagerCall4TailMultipleOuterChildren, 4, start, 1);
+        profiler.recordCounter(Counter::kManagerCall4TailFrameMismatch, 5, start, 1);
         profiler.record(Boundary::kProducerGroup2ManagerCall5, 105, start, 1);
         profiler.record(Boundary::kProducerGroup2OwnedPublishA, 106, start, 1);
         profiler.record(Boundary::kProducerGroup2OwnedPublishB, 107, start, 1);
@@ -282,6 +371,21 @@ namespace
         const auto producer2Manager4PriorWorkDrain = lineContaining(output, "\"name\":\"render_producer_group_2_m4_prior_work_drain_total\"");
         const auto producer2Manager4RecordProcessPublish = lineContaining(output, "\"name\":\"render_producer_group_2_m4_record_process_publish_total\"");
         const auto producer2Manager4DirectRecordProcess = lineContaining(output, "\"name\":\"render_producer_group_2_m4_direct_record_process_total\"");
+        const auto producer2Manager4Tail = lineContaining(output, "\"name\":\"render_producer_group_2_m4_selected_lane_process_tail_total\"");
+        const auto producer2Manager4TailMask3Mode2 = lineContaining(output, "\"name\":\"render_producer_group_2_m4_tail_mask_3_mode_2_total\"");
+        const auto producer2Manager4TailMask3Mode3 = lineContaining(output, "\"name\":\"render_producer_group_2_m4_tail_mask_3_mode_3_total\"");
+        const auto producer2Manager4TailMask5Mode2 = lineContaining(output, "\"name\":\"render_producer_group_2_m4_tail_mask_5_mode_2_total\"");
+        const auto producer2Manager4TailMask5Mode3 = lineContaining(output, "\"name\":\"render_producer_group_2_m4_tail_mask_5_mode_3_total\"");
+        const auto producer2Manager4TailMask9Mode2 = lineContaining(output, "\"name\":\"render_producer_group_2_m4_tail_mask_9_mode_2_total\"");
+        const auto producer2Manager4TailMask9Mode3 = lineContaining(output, "\"name\":\"render_producer_group_2_m4_tail_mask_9_mode_3_total\"");
+        const auto producer2Manager4TailMaskFMode2 = lineContaining(output, "\"name\":\"render_producer_group_2_m4_tail_mask_f_mode_2_total\"");
+        const auto producer2Manager4TailMaskFMode3 = lineContaining(output, "\"name\":\"render_producer_group_2_m4_tail_mask_f_mode_3_total\"");
+        const auto producer2Manager4TailUnexpected = lineContaining(output, "\"name\":\"render_producer_group_2_m4_tail_unexpected_input_total\"");
+        const auto tailStackOverflow = lineContaining(output, "\"name\":\"render_m4_tail_tracker_stack_overflow\"");
+        const auto tailChildUnderflow = lineContaining(output, "\"name\":\"render_m4_tail_tracker_child_depth_underflow\"");
+        const auto tailMultipleChildren = lineContaining(output, "\"name\":\"render_m4_tail_tracker_multiple_outer_children\"");
+        const auto tailFrameMismatch = lineContaining(output, "\"name\":\"render_m4_tail_tracker_frame_mismatch\"");
+        const auto tailTimestampRegression = lineContaining(output, "\"name\":\"render_m4_tail_tracker_timestamp_regression\"");
         const auto producer2Manager5 = lineContaining(output, "\"name\":\"render_producer_group_2_manager_call_5_total\"");
         const auto producer2OwnedA = lineContaining(output, "\"name\":\"render_producer_group_2_owned_publish_a_total\"");
         const auto producer2OwnedB = lineContaining(output, "\"name\":\"render_producer_group_2_owned_publish_b_total\"");
@@ -311,6 +415,21 @@ namespace
         CHECK(producer2Manager4PriorWorkDrain.find("\"total_ns\":633") != std::string_view::npos);
         CHECK(producer2Manager4RecordProcessPublish.find("\"total_ns\":636") != std::string_view::npos);
         CHECK(producer2Manager4DirectRecordProcess.find("\"total_ns\":639") != std::string_view::npos);
+        CHECK(producer2Manager4Tail.find("\"total_ns\":114") != std::string_view::npos);
+        CHECK(producer2Manager4TailMask3Mode2.find("\"total_ns\":115") != std::string_view::npos);
+        CHECK(producer2Manager4TailMask3Mode3.find("\"total_ns\":116") != std::string_view::npos);
+        CHECK(producer2Manager4TailMask5Mode2.find("\"total_ns\":117") != std::string_view::npos);
+        CHECK(producer2Manager4TailMask5Mode3.find("\"total_ns\":118") != std::string_view::npos);
+        CHECK(producer2Manager4TailMask9Mode2.find("\"total_ns\":119") != std::string_view::npos);
+        CHECK(producer2Manager4TailMask9Mode3.find("\"total_ns\":120") != std::string_view::npos);
+        CHECK(producer2Manager4TailMaskFMode2.find("\"total_ns\":121") != std::string_view::npos);
+        CHECK(producer2Manager4TailMaskFMode3.find("\"total_ns\":122") != std::string_view::npos);
+        CHECK(producer2Manager4TailUnexpected.find("\"total_ns\":123") != std::string_view::npos);
+        CHECK(tailStackOverflow.find("\"count\":2") != std::string_view::npos);
+        CHECK(tailChildUnderflow.find("\"count\":3") != std::string_view::npos);
+        CHECK(tailMultipleChildren.find("\"count\":4") != std::string_view::npos);
+        CHECK(tailFrameMismatch.find("\"count\":5") != std::string_view::npos);
+        CHECK(tailTimestampRegression.find("\"count\":0") != std::string_view::npos);
         CHECK(producer2Manager5.find("\"total_ns\":615") != std::string_view::npos);
         CHECK(producer2OwnedA.find("\"total_ns\":618") != std::string_view::npos);
         CHECK(producer2OwnedB.find("\"total_ns\":621") != std::string_view::npos);
@@ -448,6 +567,7 @@ int main()
     testFixedTextAndJson();
     testScenarioAndMetrics();
     testTraceWriterAndFrameAggregation();
+    testManager4TailTracker();
     testRenderAggregation();
     testHookValidation();
     testBoundedQueue();

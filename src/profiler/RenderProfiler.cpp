@@ -2,6 +2,8 @@
 
 #include "trace/TraceWriter.h"
 
+#include <utility>
+
 namespace accelerator::profiler
 {
     RenderProfiler::RenderProfiler(trace::TraceWriter& writer, ScenarioState& scenario) noexcept :
@@ -33,11 +35,28 @@ namespace accelerator::profiler
         }
     }
 
+    void RenderProfiler::recordCounter(const RenderCounterBoundary boundary, const std::uint64_t count,
+        const std::chrono::steady_clock::time_point completedAt, const std::uint64_t frameCount) noexcept
+    {
+        const auto counterIndex = static_cast<std::size_t>(boundary);
+        if (counterIndex >= _counters.size() || count == 0) {
+            return;
+        }
+
+        if (!_hasReportStart) {
+            _reportStart = completedAt;
+            _reportFirstFrame = frameCount;
+            _hasReportStart = true;
+        }
+        _counters[counterIndex] += count;
+    }
+
     void RenderProfiler::resetForScenarioTransition() noexcept
     {
         for (auto& metric : _metrics) {
             metric.reset();
         }
+        _counters.fill(0);
         _reportStart = {};
         _reportFirstFrame = 1;
         _hasReportStart = false;
@@ -74,6 +93,26 @@ namespace accelerator::profiler
             return "render_producer_group_2_m4_record_process_publish_total";
         case RenderTimingBoundary::kProducerGroup2ManagerCall4DirectRecordProcess:
             return "render_producer_group_2_m4_direct_record_process_total";
+        case RenderTimingBoundary::kProducerGroup2ManagerCall4SelectedLaneProcessTail:
+            return "render_producer_group_2_m4_selected_lane_process_tail_total";
+        case RenderTimingBoundary::kProducerGroup2ManagerCall4TailMask3Mode2:
+            return "render_producer_group_2_m4_tail_mask_3_mode_2_total";
+        case RenderTimingBoundary::kProducerGroup2ManagerCall4TailMask3Mode3:
+            return "render_producer_group_2_m4_tail_mask_3_mode_3_total";
+        case RenderTimingBoundary::kProducerGroup2ManagerCall4TailMask5Mode2:
+            return "render_producer_group_2_m4_tail_mask_5_mode_2_total";
+        case RenderTimingBoundary::kProducerGroup2ManagerCall4TailMask5Mode3:
+            return "render_producer_group_2_m4_tail_mask_5_mode_3_total";
+        case RenderTimingBoundary::kProducerGroup2ManagerCall4TailMask9Mode2:
+            return "render_producer_group_2_m4_tail_mask_9_mode_2_total";
+        case RenderTimingBoundary::kProducerGroup2ManagerCall4TailMask9Mode3:
+            return "render_producer_group_2_m4_tail_mask_9_mode_3_total";
+        case RenderTimingBoundary::kProducerGroup2ManagerCall4TailMaskFMode2:
+            return "render_producer_group_2_m4_tail_mask_f_mode_2_total";
+        case RenderTimingBoundary::kProducerGroup2ManagerCall4TailMaskFMode3:
+            return "render_producer_group_2_m4_tail_mask_f_mode_3_total";
+        case RenderTimingBoundary::kProducerGroup2ManagerCall4TailUnexpectedInput:
+            return "render_producer_group_2_m4_tail_unexpected_input_total";
         case RenderTimingBoundary::kProducerGroup2ManagerCall5:
             return "render_producer_group_2_manager_call_5_total";
         case RenderTimingBoundary::kProducerGroup2OwnedPublishA:
@@ -93,6 +132,24 @@ namespace accelerator::profiler
         }
     }
 
+    std::string_view RenderProfiler::counterName(const RenderCounterBoundary boundary) noexcept
+    {
+        switch (boundary) {
+        case RenderCounterBoundary::kManagerCall4TailStackOverflow:
+            return "render_m4_tail_tracker_stack_overflow";
+        case RenderCounterBoundary::kManagerCall4TailChildDepthUnderflow:
+            return "render_m4_tail_tracker_child_depth_underflow";
+        case RenderCounterBoundary::kManagerCall4TailMultipleOuterChildren:
+            return "render_m4_tail_tracker_multiple_outer_children";
+        case RenderCounterBoundary::kManagerCall4TailFrameMismatch:
+            return "render_m4_tail_tracker_frame_mismatch";
+        case RenderCounterBoundary::kManagerCall4TailTimestampRegression:
+            return "render_m4_tail_tracker_timestamp_regression";
+        default:
+            return "unknown_render_counter";
+        }
+    }
+
     void RenderProfiler::publishWindow(const std::chrono::steady_clock::time_point completedAt,
         const std::uint64_t frameCount) noexcept
     {
@@ -104,6 +161,11 @@ namespace accelerator::profiler
             const auto boundary = static_cast<RenderTimingBoundary>(metricIndex);
             publishMetric(metricName(boundary), _metrics[metricIndex].snapshotAndReset(), scenario,
                 steadyNanoseconds, _reportFirstFrame, frameCount);
+        }
+        for (std::size_t counterIndex = 0; counterIndex < _counters.size(); ++counterIndex) {
+            const auto boundary = static_cast<RenderCounterBoundary>(counterIndex);
+            publishCounter(counterName(boundary), std::exchange(_counters[counterIndex], 0), scenario,
+                steadyNanoseconds);
         }
 
         _reportStart = completedAt;
@@ -131,6 +193,20 @@ namespace accelerator::profiler
         record.totalNanoseconds = snapshot.totalNanoseconds;
         record.minimumNanoseconds = snapshot.minimumNanoseconds;
         record.maximumNanoseconds = snapshot.maximumNanoseconds;
+        (void)_writer.submit(record);
+    }
+
+    void RenderProfiler::publishCounter(const std::string_view name, const std::uint64_t count,
+        const ScenarioSnapshot& scenario, const std::uint64_t steadyNanoseconds) noexcept
+    {
+        trace::TraceRecord record{};
+        record.kind = trace::RecordKind::kDiagnostic;
+        record.steadyNanoseconds = steadyNanoseconds;
+        record.scenarioEpoch = scenario.epoch;
+        record.scenario = scenario.name;
+        record.name.assign(name);
+        record.detail.assign("occurrences in render timing window");
+        record.count = count;
         (void)_writer.submit(record);
     }
 }

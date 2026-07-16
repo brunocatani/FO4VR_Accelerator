@@ -91,6 +91,14 @@ namespace accelerator::runtime
         }
     }
 
+    void AcceleratorRuntime::recordRenderCounter(const profiler::RenderCounterBoundary boundary,
+        const std::uint64_t count, const std::chrono::steady_clock::time_point completedAt) noexcept
+    {
+        if (_running) {
+            _renderProfiler.recordCounter(boundary, count, completedAt, _frameProfiler.frameCount());
+        }
+    }
+
     void AcceleratorRuntime::emitDiagnostic(const std::string_view name, const std::string_view detail, const std::uint64_t value) noexcept
     {
         if (!_running) {

@@ -35,6 +35,8 @@ namespace accelerator::runtime
         void completeFrameBoundary(std::uint64_t hookNanoseconds) noexcept;
         void recordRenderTiming(profiler::RenderTimingBoundary boundary, std::uint64_t nanoseconds,
             std::chrono::steady_clock::time_point completedAt) noexcept;
+        void recordRenderCounter(profiler::RenderCounterBoundary boundary, std::uint64_t count,
+            std::chrono::steady_clock::time_point completedAt) noexcept;
         void emitDiagnostic(std::string_view name, std::string_view detail, std::uint64_t value = 0) noexcept;
 
         [[nodiscard]] bool running() const noexcept { return _running; }

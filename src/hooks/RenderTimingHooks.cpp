@@ -1,5 +1,7 @@
 #include "hooks/RenderTimingHooks.h"
 
+#include "hooks/Manager4TailTracker.h"
+
 #include "profiler/RenderProfiler.h"
 #include "runtime/AcceleratorRuntime.h"
 #include "runtime/ModuleMemory.h"
@@ -53,6 +55,7 @@ namespace accelerator::hooks
         SubmissionBarrier s_submissionBarrierOriginal{};
         RenderTimingHookSetStatus s_installStatus{};
         bool s_installAttempted{};
+        thread_local Manager4TailTracker s_manager4TailTracker{};
 
         [[nodiscard]] constexpr std::size_t boundaryIndex(const RenderTimingHookBoundary boundary) noexcept
         {
@@ -354,6 +357,65 @@ namespace accelerator::hooks
             }
         }
 
+        void recordCounter(const profiler::RenderCounterBoundary boundary,
+            const std::chrono::steady_clock::time_point completedAt) noexcept
+        {
+            runtime::getRuntime().recordRenderCounter(boundary, 1, completedAt);
+        }
+
+        [[nodiscard]] profiler::RenderTimingBoundary manager4TailClassBoundary(
+            const std::uint32_t selectionMask, const std::uint8_t mode) noexcept
+        {
+            using Boundary = profiler::RenderTimingBoundary;
+            switch (classifyManager4TailInput(selectionMask, mode)) {
+            case Manager4TailInputClass::kMask3Mode2:
+                return Boundary::kProducerGroup2ManagerCall4TailMask3Mode2;
+            case Manager4TailInputClass::kMask3Mode3:
+                return Boundary::kProducerGroup2ManagerCall4TailMask3Mode3;
+            case Manager4TailInputClass::kMask5Mode2:
+                return Boundary::kProducerGroup2ManagerCall4TailMask5Mode2;
+            case Manager4TailInputClass::kMask5Mode3:
+                return Boundary::kProducerGroup2ManagerCall4TailMask5Mode3;
+            case Manager4TailInputClass::kMask9Mode2:
+                return Boundary::kProducerGroup2ManagerCall4TailMask9Mode2;
+            case Manager4TailInputClass::kMask9Mode3:
+                return Boundary::kProducerGroup2ManagerCall4TailMask9Mode3;
+            case Manager4TailInputClass::kMaskFMode2:
+                return Boundary::kProducerGroup2ManagerCall4TailMaskFMode2;
+            case Manager4TailInputClass::kMaskFMode3:
+                return Boundary::kProducerGroup2ManagerCall4TailMaskFMode3;
+            case Manager4TailInputClass::kUnexpected:
+            default:
+                return Boundary::kProducerGroup2ManagerCall4TailUnexpectedInput;
+            }
+        }
+
+        void recordManager4Tail(const Manager4TailTracker::ParentCompletion& completion,
+            const std::chrono::steady_clock::time_point parentEnd) noexcept
+        {
+            using Outcome = Manager4TailTracker::ParentCompletionOutcome;
+            using Counter = profiler::RenderCounterBoundary;
+            switch (completion.outcome) {
+            case Outcome::kSample:
+                recordElapsed(profiler::RenderTimingBoundary::kProducerGroup2ManagerCall4SelectedLaneProcessTail,
+                    completion.tailStart, parentEnd);
+                recordElapsed(manager4TailClassBoundary(completion.selectionMask, completion.mode),
+                    completion.tailStart, parentEnd);
+                break;
+            case Outcome::kFrameMismatch:
+                recordCounter(Counter::kManagerCall4TailFrameMismatch, parentEnd);
+                break;
+            case Outcome::kTimestampRegression:
+                recordCounter(Counter::kManagerCall4TailTimestampRegression, parentEnd);
+                break;
+            case Outcome::kNoChild:
+            case Outcome::kOverflowSuppressed:
+            case Outcome::kInvalidMultipleChildren:
+            default:
+                break;
+            }
+        }
+
         void primaryRenderGroupHook(void* const owner) noexcept
         {
             if (!s_primaryRenderGroupOriginal) {
@@ -442,9 +504,14 @@ namespace accelerator::hooks
             if (!s_producerGroup2ManagerCall4Original) {
                 return;
             }
+            const auto tracking = s_manager4TailTracker.beginParent(selectionMask, mode);
             const auto start = std::chrono::steady_clock::now();
+            if (tracking == Manager4TailTracker::ParentBeginResult::kStackOverflow) {
+                recordCounter(profiler::RenderCounterBoundary::kManagerCall4TailStackOverflow, start);
+            }
             s_producerGroup2ManagerCall4Original(context, source, selectionMask, mode);
             const auto end = std::chrono::steady_clock::now();
+            recordManager4Tail(s_manager4TailTracker.completeParent(end), end);
             recordElapsed(profiler::RenderTimingBoundary::kProducerGroup2ManagerCall4, start, end);
         }
 
@@ -478,10 +545,19 @@ namespace accelerator::hooks
             if (!s_producerGroup2ManagerCall4AlternateTraversalOriginal) {
                 return;
             }
+            s_manager4TailTracker.beginChild();
             const auto start = std::chrono::steady_clock::now();
             s_producerGroup2ManagerCall4AlternateTraversalOriginal(selectionMask);
             const auto end = std::chrono::steady_clock::now();
             recordElapsed(profiler::RenderTimingBoundary::kProducerGroup2ManagerCall4AlternateTraversal, start, end);
+            const auto tailStart = std::chrono::steady_clock::now();
+            using ChildResult = Manager4TailTracker::ChildCompletionResult;
+            const auto completion = s_manager4TailTracker.completeChild(tailStart);
+            if (completion == ChildResult::kMultipleOuterChildren) {
+                recordCounter(profiler::RenderCounterBoundary::kManagerCall4TailMultipleOuterChildren, tailStart);
+            } else if (completion == ChildResult::kDepthUnderflow) {
+                recordCounter(profiler::RenderCounterBoundary::kManagerCall4TailChildDepthUnderflow, tailStart);
+            }
         }
 
         void producerGroup2ManagerCall4PriorWorkDrainHook() noexcept

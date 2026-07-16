@@ -23,6 +23,7 @@ function Reject-Text([string] $Content, [string] $Needle, [string] $Reason) {
 
 $hook = Read-ProjectFile 'src/hooks/FrameBoundaryHook.cpp'
 $renderHooks = Read-ProjectFile 'src/hooks/RenderTimingHooks.cpp'
+$tailTracker = Read-ProjectFile 'src/hooks/Manager4TailTracker.h'
 $renderProfiler = Read-ProjectFile 'src/profiler/RenderProfiler.cpp'
 $d3d = Read-ProjectFile 'src/d3d/D3D11CapabilityProbe.cpp'
 $addresses = Read-ProjectFile 'src/runtime/VerifiedAddresses.h'
@@ -33,6 +34,7 @@ $cmake = Read-ProjectFile 'CMakeLists.txt'
 foreach ($forbidden in @('logger::', 'std::ofstream', 'filesystem::', 'toJsonLine')) {
     Reject-Text $hook $forbidden 'the per-frame hook must not log, allocate trace strings, or perform file I/O'
     Reject-Text $renderHooks $forbidden 'render timing hooks must not log, allocate trace strings, or perform file I/O'
+    Reject-Text $tailTracker $forbidden 'the manager-4 tail tracker must remain scalar-only and allocation-free'
 }
 
 foreach ($forbidden in @('CreateQuery', 'Begin(', 'End(', 'GetData(', 'Dispatch(', 'Draw(')) {
@@ -75,6 +77,16 @@ Require-Text $renderHooks 'using ProducerGroup2ManagerCall4 = void (*)(void* con
 Require-Text $renderHooks 'using ProducerGroup2ManagerCall4PageConstruction = void (*)(void* record, void* source);' 'page construction must preserve its verified two-pointer ABI'
 Require-Text $renderHooks 'using ProducerGroup2ManagerCall4DirectTraversal = void (*)(void* record);' 'direct traversal must preserve its verified record-pointer ABI'
 Require-Text $renderHooks 'using ProducerGroup2ManagerCall4AlternateTraversal = void (*)(std::uint32_t selectionMask);' 'alternate traversal must preserve its verified mask ABI'
+Require-Text $renderHooks 'thread_local Manager4TailTracker s_manager4TailTracker{};' 'parent/child pairing must be thread-local and nesting-aware'
+Require-Text $renderHooks 's_manager4TailTracker.beginParent(selectionMask, mode)' 'the tracked producer wrapper must capture only its forwarded scalar inputs'
+Require-Text $renderHooks 's_manager4TailTracker.completeParent(end)' 'the parent end timestamp must close the aggregate tail interval'
+Require-Text $renderHooks 's_manager4TailTracker.beginChild();' 'the existing child wrapper must establish nested child depth'
+Require-Text $renderHooks 's_manager4TailTracker.completeChild(tailStart)' 'the extra post-bookkeeping clock read must begin the tail interval'
+Require-Text $tailTracker 'MAX_PARENT_DEPTH = 8' 'tail tracking must use a fixed bounded frame stack'
+Require-Text $tailTracker 'classifyManager4TailInput' 'the producer-specific mask/mode domain must be explicit and unit-testable'
+Require-Text $tailTracker 'std::array<ParentFrame, MAX_PARENT_DEPTH> _frames{};' 'tail tracking must allocate no dynamic frame storage'
+Reject-Text $tailTracker 'void*' 'tail tracking must retain no engine pointer'
+Reject-Text $tailTracker 'std::vector' 'tail tracking must not allocate or grow in the render path'
 Require-Text $renderHooks 'using ProducerGroup2ManagerCall4PriorWorkDrain = void (*)();' 'prior-work drain reloads its global owner and takes no caller argument'
 Require-Text $renderHooks 'using ProducerGroup2ManagerCall4RecordProcessPublish = void (*)();' 'record process/publication reloads its global owner and takes no caller argument'
 Require-Text $renderHooks 'using ProducerGroup2ManagerCall4DirectRecordProcess = void (*)(void* record, std::uint8_t enabled);' 'direct record processing must preserve its pointer-plus-byte ABI'
@@ -109,6 +121,27 @@ foreach ($metric in @(
     'render_producer_group_2_m4_direct_record_process_total')) {
     Require-Text $renderProfiler $metric 'each route-specific aggregate must be emitted as a distinct metric'
 }
+foreach ($metric in @(
+    'render_producer_group_2_m4_selected_lane_process_tail_total',
+    'render_producer_group_2_m4_tail_mask_3_mode_2_total',
+    'render_producer_group_2_m4_tail_mask_3_mode_3_total',
+    'render_producer_group_2_m4_tail_mask_5_mode_2_total',
+    'render_producer_group_2_m4_tail_mask_5_mode_3_total',
+    'render_producer_group_2_m4_tail_mask_9_mode_2_total',
+    'render_producer_group_2_m4_tail_mask_9_mode_3_total',
+    'render_producer_group_2_m4_tail_mask_f_mode_2_total',
+    'render_producer_group_2_m4_tail_mask_f_mode_3_total',
+    'render_producer_group_2_m4_tail_unexpected_input_total')) {
+    Require-Text $renderProfiler $metric 'the aggregate tail and every fixed producer input class must be emitted distinctly'
+}
+foreach ($counter in @(
+    'render_m4_tail_tracker_stack_overflow',
+    'render_m4_tail_tracker_child_depth_underflow',
+    'render_m4_tail_tracker_multiple_outer_children',
+    'render_m4_tail_tracker_frame_mismatch',
+    'render_m4_tail_tracker_timestamp_regression')) {
+    Require-Text $renderProfiler $counter 'tail-tracker failures must be rate-limited through window counters'
+}
 
 Require-Text $addresses '3FF7FF339409CCC335E62811196A1570' 'the exact verified executable identity must remain adjacent to the RVAs'
 Require-Text $addresses 'FRAME_BOUNDARY_CALL_RVA = 0x0D8405E' 'frame hook RVA drift requires a fresh binary audit'
@@ -126,6 +159,9 @@ Require-Text $addresses 'RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_ALTERNATE_TRAVER
 Require-Text $addresses 'RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_PRIOR_WORK_DRAIN_RVA = 0x290DA3E' 'manager-call-4 prior-work-drain RVA drift requires a fresh binary audit'
 Require-Text $addresses 'RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_RECORD_PROCESS_PUBLISH_RVA = 0x290DAD8' 'manager-call-4 record-process/publication RVA drift requires a fresh binary audit'
 Require-Text $addresses 'RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_DIRECT_RECORD_PROCESS_RVA = 0x290DAE7' 'manager-call-4 direct-record-processing RVA drift requires a fresh binary audit'
+foreach ($rejectedTailSite in @('0x290D9B6', '0x290D9C8', '0x290D9DD')) {
+    Reject-Text $addresses $rejectedTailSite 'the aggregate tail must not add workload-scaled per-lane engine hooks'
+}
 Require-Text $addresses 'RENDER_PRODUCER_GROUP_2_MANAGER_CALL_5_RVA = 0x2847929' 'group-2 manager-call-5 RVA drift requires a fresh binary audit'
 Require-Text $addresses 'RENDER_PRODUCER_GROUP_2_OWNED_PUBLISH_A_CALL_RVA = 0x2847CE5' 'group-2 owned-publication-A RVA drift requires a fresh binary audit'
 Require-Text $addresses 'RENDER_PRODUCER_GROUP_2_OWNED_PUBLISH_B_CALL_RVA = 0x2847DEE' 'group-2 owned-publication-B RVA drift requires a fresh binary audit'
@@ -142,6 +178,6 @@ Require-Text $plugin 'f4seCompatibilityVersion < requiredRuntime' 'the loader co
 Require-Text $plugin 'F4SE::RUNTIME_1_10_138' 'F4SEVR 0.6.21 reports its legacy compatibility runtime through QueryInterface'
 Reject-Text $plugin 'RuntimeVersion() != F4SE::RUNTIME_VR_1_2_72' 'F4SEVR RuntimeVersion is 1.10.138.0 and is not the Fallout4VR.exe file-version domain'
 Require-Text $writer 'QUEUE_CAPACITY = 1024' 'trace transport must remain bounded'
-Require-Text $cmake 'set(VERSION 0.1.6)' 'the new measurement build must expose plugin field 0x6A without changing the proven F4SEVR query contract'
+Require-Text $cmake 'set(VERSION 0.1.7)' 'the new measurement build must expose plugin field 0x6B without changing the proven F4SEVR query contract'
 
 Write-Output 'FO4VR Accelerator source-boundary tests passed.'
