@@ -9,6 +9,7 @@
 
 namespace accelerator::trace
 {
+    struct TraceBatch;
     class TraceWriter;
 }
 
@@ -26,7 +27,7 @@ namespace accelerator::profiler
         [[nodiscard]] std::uint64_t frameCount() const noexcept { return _frameCount; }
 
     private:
-        void publishMetric(std::string_view name, const MetricSnapshot& snapshot, const ScenarioSnapshot& scenario,
+        void appendMetric(trace::TraceBatch& batch, std::string_view name, const MetricSnapshot& snapshot, const ScenarioSnapshot& scenario,
             std::uint64_t steadyNanoseconds, std::uint64_t frameFirst, std::uint64_t frameLast) noexcept;
 
         static constexpr auto REPORT_INTERVAL = std::chrono::seconds(1);

@@ -2,6 +2,8 @@
 
 #include "trace/TraceWriter.h"
 
+#include <utility>
+
 namespace accelerator::profiler
 {
     FrameProfiler::FrameProfiler(trace::TraceWriter& writer, ScenarioState& scenario) noexcept :
@@ -37,8 +39,12 @@ namespace accelerator::profiler
         const auto scenario = _scenario.snapshot();
         const auto steadyNanoseconds = static_cast<std::uint64_t>(
             std::chrono::duration_cast<std::chrono::nanoseconds>(_previousBoundary.time_since_epoch()).count());
-        publishMetric("frame_boundary_cadence", _frameCadence.snapshotAndReset(), scenario, steadyNanoseconds, _reportFirstFrame, _frameCount);
-        publishMetric("accelerator_hook_overhead", _hookOverhead.snapshotAndReset(), scenario, steadyNanoseconds, _reportFirstFrame, _frameCount);
+        trace::TraceBatch batch{};
+        appendMetric(batch, "frame_boundary_cadence", _frameCadence.snapshotAndReset(), scenario, steadyNanoseconds, _reportFirstFrame, _frameCount);
+        appendMetric(batch, "accelerator_hook_overhead", _hookOverhead.snapshotAndReset(), scenario, steadyNanoseconds, _reportFirstFrame, _frameCount);
+        if (!batch.empty()) {
+            (void)_writer.submitBatch(std::move(batch));
+        }
         _reportStart = _previousBoundary;
         _reportFirstFrame = _frameCount + 1;
         _reportDue = false;
@@ -53,7 +59,7 @@ namespace accelerator::profiler
         _reportFirstFrame = _frameCount + 1;
     }
 
-    void FrameProfiler::publishMetric(const std::string_view name, const MetricSnapshot& snapshot, const ScenarioSnapshot& scenario,
+    void FrameProfiler::appendMetric(trace::TraceBatch& batch, const std::string_view name, const MetricSnapshot& snapshot, const ScenarioSnapshot& scenario,
         const std::uint64_t steadyNanoseconds, const std::uint64_t frameFirst, const std::uint64_t frameLast) noexcept
     {
         if (snapshot.count == 0) {
@@ -73,6 +79,6 @@ namespace accelerator::profiler
         record.totalNanoseconds = snapshot.totalNanoseconds;
         record.minimumNanoseconds = snapshot.minimumNanoseconds;
         record.maximumNanoseconds = snapshot.maximumNanoseconds;
-        (void)_writer.submit(record);
+        (void)batch.tryAppend(record);
     }
 }

@@ -11,6 +11,7 @@
 
 namespace accelerator::trace
 {
+    struct TraceBatch;
     class TraceWriter;
 }
 
@@ -90,10 +91,10 @@ namespace accelerator::profiler
         [[nodiscard]] static std::string_view metricName(RenderTimingBoundary boundary) noexcept;
         [[nodiscard]] static std::string_view counterName(RenderCounterBoundary boundary) noexcept;
         void publishWindow(std::chrono::steady_clock::time_point completedAt, std::uint64_t frameCount) noexcept;
-        void publishMetric(std::string_view name, const MetricSnapshot& snapshot,
+        void appendMetric(trace::TraceBatch& batch, std::string_view name, const MetricSnapshot& snapshot,
             const ScenarioSnapshot& scenario, std::uint64_t steadyNanoseconds,
             std::uint64_t frameFirst, std::uint64_t frameLast) noexcept;
-        void publishCounter(std::string_view name, std::uint64_t count,
+        void appendCounter(trace::TraceBatch& batch, std::string_view name, std::uint64_t count,
             const ScenarioSnapshot& scenario, std::uint64_t steadyNanoseconds) noexcept;
 
         trace::TraceWriter& _writer;

@@ -2,8 +2,6 @@
 #include "hooks/RenderTimingHooks.h"
 #include "runtime/AcceleratorRuntime.h"
 
-#include <spdlog/spdlog.h>
-
 namespace
 {
     constexpr std::string_view PLUGIN_NAME = "FO4VRAccelerator";
@@ -126,7 +124,6 @@ extern "C" DLLEXPORT bool F4SEAPI F4SEPlugin_Query(const F4SE::QueryInterface* f
 {
     try {
         logger::init(PLUGIN_NAME);
-        spdlog::flush_every(std::chrono::seconds(1));
 
         info->infoVersion = F4SE::PluginInfo::kVersion;
         info->name = PLUGIN_NAME.data();

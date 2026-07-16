@@ -153,26 +153,32 @@ namespace accelerator::profiler
     void RenderProfiler::publishWindow(const std::chrono::steady_clock::time_point completedAt,
         const std::uint64_t frameCount) noexcept
     {
+        static_assert(BOUNDARY_COUNT + COUNTER_COUNT <= trace::TRACE_BATCH_CAPACITY);
+
         const auto scenario = _scenario.snapshot();
         const auto steadyNanoseconds = static_cast<std::uint64_t>(
             std::chrono::duration_cast<std::chrono::nanoseconds>(completedAt.time_since_epoch()).count());
+        trace::TraceBatch batch{};
 
         for (std::size_t metricIndex = 0; metricIndex < _metrics.size(); ++metricIndex) {
             const auto boundary = static_cast<RenderTimingBoundary>(metricIndex);
-            publishMetric(metricName(boundary), _metrics[metricIndex].snapshotAndReset(), scenario,
+            appendMetric(batch, metricName(boundary), _metrics[metricIndex].snapshotAndReset(), scenario,
                 steadyNanoseconds, _reportFirstFrame, frameCount);
         }
         for (std::size_t counterIndex = 0; counterIndex < _counters.size(); ++counterIndex) {
             const auto boundary = static_cast<RenderCounterBoundary>(counterIndex);
-            publishCounter(counterName(boundary), std::exchange(_counters[counterIndex], 0), scenario,
+            appendCounter(batch, counterName(boundary), std::exchange(_counters[counterIndex], 0), scenario,
                 steadyNanoseconds);
+        }
+        if (!batch.empty()) {
+            (void)_writer.submitBatch(std::move(batch));
         }
 
         _reportStart = completedAt;
         _reportFirstFrame = frameCount + 1;
     }
 
-    void RenderProfiler::publishMetric(const std::string_view name, const MetricSnapshot& snapshot,
+    void RenderProfiler::appendMetric(trace::TraceBatch& batch, const std::string_view name, const MetricSnapshot& snapshot,
         const ScenarioSnapshot& scenario, const std::uint64_t steadyNanoseconds,
         const std::uint64_t frameFirst, const std::uint64_t frameLast) noexcept
     {
@@ -193,10 +199,10 @@ namespace accelerator::profiler
         record.totalNanoseconds = snapshot.totalNanoseconds;
         record.minimumNanoseconds = snapshot.minimumNanoseconds;
         record.maximumNanoseconds = snapshot.maximumNanoseconds;
-        (void)_writer.submit(record);
+        (void)batch.tryAppend(record);
     }
 
-    void RenderProfiler::publishCounter(const std::string_view name, const std::uint64_t count,
+    void RenderProfiler::appendCounter(trace::TraceBatch& batch, const std::string_view name, const std::uint64_t count,
         const ScenarioSnapshot& scenario, const std::uint64_t steadyNanoseconds) noexcept
     {
         trace::TraceRecord record{};
@@ -207,6 +213,6 @@ namespace accelerator::profiler
         record.name.assign(name);
         record.detail.assign("occurrences in render timing window");
         record.count = count;
-        (void)_writer.submit(record);
+        (void)batch.tryAppend(record);
     }
 }

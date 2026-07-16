@@ -19,6 +19,7 @@
 #include <iostream>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace
@@ -147,6 +148,17 @@ namespace
         second.name.assign("second");
         CHECK(writer.submit(first));
         CHECK(writer.submit(second));
+
+        accelerator::trace::TraceBatch batch{};
+        accelerator::trace::TraceRecord third{};
+        third.kind = accelerator::trace::RecordKind::kMetric;
+        third.name.assign("third");
+        accelerator::trace::TraceRecord fourth{};
+        fourth.kind = accelerator::trace::RecordKind::kMetric;
+        fourth.name.assign("fourth");
+        CHECK(batch.tryAppend(third));
+        CHECK(batch.tryAppend(fourth));
+        CHECK(writer.submitBatch(std::move(batch)));
         writer.stop();
         CHECK(!writer.running());
         CHECK(!writer.writeFailed());
@@ -156,8 +168,19 @@ namespace
         CHECK(writerOutput.find("\"run_id\":0") == std::string::npos);
         CHECK(writerOutput.find("\"sequence\":1") != std::string::npos);
         CHECK(writerOutput.find("\"sequence\":2") != std::string::npos);
+        CHECK(writerOutput.find("\"sequence\":3") != std::string::npos);
+        CHECK(writerOutput.find("\"sequence\":4") != std::string::npos);
         CHECK(writerOutput.find("\"name\":\"first\"") < writerOutput.find("\"name\":\"second\""));
+        CHECK(writerOutput.find("\"name\":\"second\"") < writerOutput.find("\"name\":\"third\""));
+        CHECK(writerOutput.find("\"name\":\"third\"") < writerOutput.find("\"name\":\"fourth\""));
         std::filesystem::remove(path, removeError);
+
+        accelerator::trace::TraceBatch capacityBatch{};
+        accelerator::trace::TraceRecord capacityRecord{};
+        for (std::size_t index = 0; index < accelerator::trace::TRACE_BATCH_CAPACITY; ++index) {
+            CHECK(capacityBatch.tryAppend(capacityRecord));
+        }
+        CHECK(!capacityBatch.tryAppend(capacityRecord));
 
         const auto profilerPath = uniqueTracePath("profiler");
         std::filesystem::remove(profilerPath, removeError);

@@ -56,4 +56,29 @@ namespace accelerator::trace
     };
 
     static_assert(std::is_trivially_copyable_v<TraceRecord>);
+
+    // One render report currently contains at most 31 timing records and five
+    // health diagnostics. Publishing them as one fixed batch keeps the render
+    // role to a single bounded queue operation instead of one operation and
+    // wake notification per record.
+    inline constexpr std::size_t TRACE_BATCH_CAPACITY = 40;
+
+    struct TraceBatch
+    {
+        std::array<TraceRecord, TRACE_BATCH_CAPACITY> records{};
+        std::uint32_t count{};
+
+        [[nodiscard]] bool tryAppend(const TraceRecord& record) noexcept
+        {
+            if (count >= records.size()) {
+                return false;
+            }
+            records[count++] = record;
+            return true;
+        }
+
+        [[nodiscard]] bool empty() const noexcept { return count == 0; }
+    };
+
+    static_assert(std::is_trivially_copyable_v<TraceBatch>);
 }

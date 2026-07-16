@@ -2,8 +2,39 @@
 
 #include "trace/TraceJson.h"
 
+#include <Windows.h>
+
+#include <utility>
+
 namespace accelerator::trace
 {
+    namespace
+    {
+        // THREAD_MODE_BACKGROUND_BEGIN lowers both CPU and I/O scheduling for
+        // the calling thread. Failure is non-fatal: queue publication remains
+        // bounded and non-waiting even on systems that reject background mode.
+        class BackgroundSchedulingGuard
+        {
+        public:
+            BackgroundSchedulingGuard() noexcept :
+                _active(::SetThreadPriority(::GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN) != FALSE)
+            {}
+
+            ~BackgroundSchedulingGuard()
+            {
+                if (_active) {
+                    (void)::SetThreadPriority(::GetCurrentThread(), THREAD_MODE_BACKGROUND_END);
+                }
+            }
+
+            BackgroundSchedulingGuard(const BackgroundSchedulingGuard&) = delete;
+            BackgroundSchedulingGuard& operator=(const BackgroundSchedulingGuard&) = delete;
+
+        private:
+            bool _active{};
+        };
+    }
+
     TraceWriter::~TraceWriter()
     {
         stop();
@@ -16,21 +47,34 @@ namespace accelerator::trace
         }
 
         try {
+            _queue = std::make_unique<Queue>();
             std::filesystem::create_directories(path.parent_path());
+            _output.clear();
+            (void)_output.rdbuf()->pubsetbuf(_outputBuffer.data(), static_cast<std::streamsize>(_outputBuffer.size()));
             _output.open(path, std::ios::out | std::ios::app);
         } catch (...) {
             _writeFailed.store(true, std::memory_order_release);
+            if (_output.is_open()) {
+                _output.close();
+            }
+            _queue.reset();
             return false;
         }
 
         if (!_output.is_open()) {
             _writeFailed.store(true, std::memory_order_release);
+            _queue.reset();
             return false;
         }
 
         _runId = static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
             std::chrono::system_clock::now().time_since_epoch()).count());
         _writeFailed.store(false, std::memory_order_release);
+        _pending.store(false, std::memory_order_release);
+        _nextSequence.store(1, std::memory_order_release);
+        _droppedPending.store(0, std::memory_order_release);
+        _droppedTotal.store(0, std::memory_order_release);
+        _dirty = false;
         _running.store(true, std::memory_order_release);
         try {
             _worker = std::jthread([this](const std::stop_token stopToken) { run(stopToken); });
@@ -38,6 +82,7 @@ namespace accelerator::trace
             _running.store(false, std::memory_order_release);
             _writeFailed.store(true, std::memory_order_release);
             _output.close();
+            _queue.reset();
             return false;
         }
         return true;
@@ -57,48 +102,70 @@ namespace accelerator::trace
 
         drain();
         if (_output.is_open()) {
-            _output.flush();
+            flushIfDue(true);
             _output.close();
         }
+        _queue.reset();
     }
 
     bool TraceWriter::submit(TraceRecord record) noexcept
     {
-        if (!_running.load(std::memory_order_acquire)) {
+        TraceBatch batch{};
+        if (!batch.tryAppend(record)) {
+            return false;
+        }
+        return submitBatch(std::move(batch));
+    }
+
+    bool TraceWriter::submitBatch(TraceBatch batch) noexcept
+    {
+        if (!_running.load(std::memory_order_acquire) || !_queue || batch.empty() || batch.count > batch.records.size()) {
             return false;
         }
 
-        record.runId = _runId;
-        record.sequence = _nextSequence.fetch_add(1, std::memory_order_relaxed);
-        if (!_queue.tryPush(record)) {
-            _droppedPending.fetch_add(1, std::memory_order_relaxed);
-            _droppedTotal.fetch_add(1, std::memory_order_relaxed);
+        const auto firstSequence = _nextSequence.fetch_add(batch.count, std::memory_order_relaxed);
+        for (std::uint32_t index = 0; index < batch.count; ++index) {
+            batch.records[index].runId = _runId;
+            batch.records[index].sequence = firstSequence + index;
+        }
+
+        if (!_queue->tryPush(batch)) {
+            _droppedPending.fetch_add(batch.count, std::memory_order_relaxed);
+            _droppedTotal.fetch_add(batch.count, std::memory_order_relaxed);
             return false;
         }
 
-        _pending.store(true, std::memory_order_release);
-        _wake.notify_one();
+        if (!_pending.exchange(true, std::memory_order_acq_rel)) {
+            _wake.notify_one();
+        }
         return true;
     }
 
     void TraceWriter::run(const std::stop_token stopToken) noexcept
     {
+        BackgroundSchedulingGuard backgroundScheduling;
+        _nextFlush = std::chrono::steady_clock::now() + FLUSH_INTERVAL;
+
         while (!stopToken.stop_requested()) {
             {
                 std::unique_lock lock(_waitMutex);
-                _wake.wait_for(lock, stopToken, std::chrono::milliseconds(250), [this] { return _pending.load(std::memory_order_acquire); });
+                _wake.wait_for(lock, stopToken, WAIT_INTERVAL, [this] { return _pending.load(std::memory_order_acquire); });
                 _pending.store(false, std::memory_order_release);
             }
             drain();
+            flushIfDue(false);
         }
         drain();
+        flushIfDue(true);
     }
 
     void TraceWriter::drain() noexcept
     {
-        TraceRecord record{};
-        while (_queue.tryPop(record)) {
-            writeRecord(record);
+        TraceBatch batch{};
+        while (_queue && _queue->tryPop(batch)) {
+            for (std::uint32_t index = 0; index < batch.count && index < batch.records.size(); ++index) {
+                writeRecord(batch.records[index]);
+            }
         }
 
         const auto dropped = _droppedPending.exchange(0, std::memory_order_acq_rel);
@@ -114,10 +181,6 @@ namespace accelerator::trace
             diagnostic.count = dropped;
             writeRecord(diagnostic);
         }
-
-        if (_output.is_open()) {
-            _output.flush();
-        }
     }
 
     void TraceWriter::writeRecord(const TraceRecord& record) noexcept
@@ -126,12 +189,39 @@ namespace accelerator::trace
             return;
         }
         try {
-            _output << toJsonLine(record);
+            const auto line = toJsonLine(record);
+            _output.write(line.data(), static_cast<std::streamsize>(line.size()));
             if (!_output.good()) {
                 _writeFailed.store(true, std::memory_order_release);
+            } else {
+                _dirty = true;
             }
         } catch (...) {
             _writeFailed.store(true, std::memory_order_release);
         }
+    }
+
+    void TraceWriter::flushIfDue(const bool force) noexcept
+    {
+        if (!_dirty || _writeFailed.load(std::memory_order_acquire) || !_output.is_open()) {
+            return;
+        }
+
+        const auto now = std::chrono::steady_clock::now();
+        if (!force && now < _nextFlush) {
+            return;
+        }
+
+        try {
+            _output.flush();
+            if (!_output.good()) {
+                _writeFailed.store(true, std::memory_order_release);
+            } else {
+                _dirty = false;
+            }
+        } catch (...) {
+            _writeFailed.store(true, std::memory_order_release);
+        }
+        _nextFlush = now + FLUSH_INTERVAL;
     }
 }
