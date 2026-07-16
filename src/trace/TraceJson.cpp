@@ -125,7 +125,7 @@ namespace accelerator::trace
             appendNumberField(output, "min_ns", record.minimumNanoseconds);
             output.push_back(',');
             appendNumberField(output, "max_ns", record.maximumNanoseconds);
-        } else if (record.kind == RecordKind::kDiagnostic && record.count != 0) {
+        } else if (record.kind == RecordKind::kDiagnostic) {
             output.push_back(',');
             appendNumberField(output, "count", record.count);
         }

@@ -97,6 +97,10 @@ namespace
         const auto diagnosticJson = accelerator::trace::toJsonLine(diagnostic);
         CHECK(diagnosticJson.find("\"count\":9") != std::string::npos);
         CHECK(diagnosticJson.find("\"frame_first\"") == std::string::npos);
+
+        diagnostic.count = 0;
+        const auto zeroDiagnosticJson = accelerator::trace::toJsonLine(diagnostic);
+        CHECK(zeroDiagnosticJson.find("\"count\":0") != std::string::npos);
     }
 
     void testScenarioAndMetrics()

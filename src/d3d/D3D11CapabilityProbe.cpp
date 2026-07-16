@@ -7,6 +7,9 @@ namespace accelerator::d3d
 {
     namespace
     {
+        constexpr std::string_view VALIDATED_CAPABILITY_DETAIL = "validated D3D11 device/immediate context; no GPU work";
+        static_assert(VALIDATED_CAPABILITY_DETAIL.size() < trace::TEXT_CAPACITY);
+
         bool plausibleComObject(const std::uintptr_t objectAddress) noexcept
         {
             if (!runtime::isReadableMemory(objectAddress, sizeof(void*))) {
@@ -67,7 +70,7 @@ namespace accelerator::d3d
         result.available = true;
         result.featureLevel = static_cast<std::uint32_t>(device->GetFeatureLevel());
         result.contextType = static_cast<std::uint32_t>(context->GetType());
-        result.detail.assign("validated device/context; GPU submission disabled pending safe hook");
+        result.detail.assign(VALIDATED_CAPABILITY_DETAIL);
         return result;
     }
 }
