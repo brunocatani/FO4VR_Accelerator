@@ -201,6 +201,13 @@ namespace
 
         profiler.record(Boundary::kProducerGroup1, 1, start, 1);
         profiler.record(Boundary::kProducerGroup2, 2, start, 1);
+        profiler.record(Boundary::kProducerGroup2ManagerCall1, 101, start, 1);
+        profiler.record(Boundary::kProducerGroup2ManagerCall2, 102, start, 1);
+        profiler.record(Boundary::kProducerGroup2ManagerCall3, 103, start, 1);
+        profiler.record(Boundary::kProducerGroup2ManagerCall4, 104, start, 1);
+        profiler.record(Boundary::kProducerGroup2ManagerCall5, 105, start, 1);
+        profiler.record(Boundary::kProducerGroup2OwnedPublishA, 106, start, 1);
+        profiler.record(Boundary::kProducerGroup2OwnedPublishB, 107, start, 1);
         profiler.record(Boundary::kProducerGroup3, 3, start, 1);
         profiler.record(Boundary::kProducerGroup4, 4, start, 1);
         profiler.record(Boundary::kProducerGroup5, 5, start, 1);
@@ -210,6 +217,13 @@ namespace
 
         profiler.record(Boundary::kProducerGroup1, 6, start + std::chrono::milliseconds(500), 2);
         profiler.record(Boundary::kProducerGroup2, 7, start + std::chrono::milliseconds(500), 2);
+        profiler.record(Boundary::kProducerGroup2ManagerCall1, 201, start + std::chrono::milliseconds(500), 2);
+        profiler.record(Boundary::kProducerGroup2ManagerCall2, 202, start + std::chrono::milliseconds(500), 2);
+        profiler.record(Boundary::kProducerGroup2ManagerCall3, 203, start + std::chrono::milliseconds(500), 2);
+        profiler.record(Boundary::kProducerGroup2ManagerCall4, 204, start + std::chrono::milliseconds(500), 2);
+        profiler.record(Boundary::kProducerGroup2ManagerCall5, 205, start + std::chrono::milliseconds(500), 2);
+        profiler.record(Boundary::kProducerGroup2OwnedPublishA, 206, start + std::chrono::milliseconds(500), 2);
+        profiler.record(Boundary::kProducerGroup2OwnedPublishB, 207, start + std::chrono::milliseconds(500), 2);
         profiler.record(Boundary::kProducerGroup3, 8, start + std::chrono::milliseconds(500), 2);
         profiler.record(Boundary::kProducerGroup4, 9, start + std::chrono::milliseconds(500), 2);
         profiler.record(Boundary::kProducerGroup5, 10, start + std::chrono::milliseconds(500), 2);
@@ -220,6 +234,13 @@ namespace
 
         profiler.record(Boundary::kProducerGroup1, 11, start + std::chrono::seconds(1), 3);
         profiler.record(Boundary::kProducerGroup2, 12, start + std::chrono::seconds(1), 3);
+        profiler.record(Boundary::kProducerGroup2ManagerCall1, 301, start + std::chrono::seconds(1), 3);
+        profiler.record(Boundary::kProducerGroup2ManagerCall2, 302, start + std::chrono::seconds(1), 3);
+        profiler.record(Boundary::kProducerGroup2ManagerCall3, 303, start + std::chrono::seconds(1), 3);
+        profiler.record(Boundary::kProducerGroup2ManagerCall4, 304, start + std::chrono::seconds(1), 3);
+        profiler.record(Boundary::kProducerGroup2ManagerCall5, 305, start + std::chrono::seconds(1), 3);
+        profiler.record(Boundary::kProducerGroup2OwnedPublishA, 306, start + std::chrono::seconds(1), 3);
+        profiler.record(Boundary::kProducerGroup2OwnedPublishB, 307, start + std::chrono::seconds(1), 3);
         profiler.record(Boundary::kProducerGroup3, 13, start + std::chrono::seconds(1), 3);
         profiler.record(Boundary::kProducerGroup4, 14, start + std::chrono::seconds(1), 3);
         profiler.record(Boundary::kProducerGroup5, 15, start + std::chrono::seconds(1), 3);
@@ -233,6 +254,13 @@ namespace
         const auto body = lineContaining(output, "\"name\":\"primary_scene_body_total\"");
         const auto producer1 = lineContaining(output, "\"name\":\"render_producer_group_1_total\"");
         const auto producer2 = lineContaining(output, "\"name\":\"render_producer_group_2_total\"");
+        const auto producer2Manager1 = lineContaining(output, "\"name\":\"render_producer_group_2_manager_call_1_total\"");
+        const auto producer2Manager2 = lineContaining(output, "\"name\":\"render_producer_group_2_manager_call_2_total\"");
+        const auto producer2Manager3 = lineContaining(output, "\"name\":\"render_producer_group_2_manager_call_3_total\"");
+        const auto producer2Manager4 = lineContaining(output, "\"name\":\"render_producer_group_2_manager_call_4_total\"");
+        const auto producer2Manager5 = lineContaining(output, "\"name\":\"render_producer_group_2_manager_call_5_total\"");
+        const auto producer2OwnedA = lineContaining(output, "\"name\":\"render_producer_group_2_owned_publish_a_total\"");
+        const auto producer2OwnedB = lineContaining(output, "\"name\":\"render_producer_group_2_owned_publish_b_total\"");
         const auto producer3 = lineContaining(output, "\"name\":\"render_producer_group_3_total\"");
         const auto producer4 = lineContaining(output, "\"name\":\"render_producer_group_4_total\"");
         const auto producer5 = lineContaining(output, "\"name\":\"render_producer_group_5_total\"");
@@ -248,6 +276,14 @@ namespace
         CHECK(producer1.find("\"count\":3") != std::string_view::npos);
         CHECK(producer1.find("\"total_ns\":18") != std::string_view::npos);
         CHECK(producer2.find("\"total_ns\":21") != std::string_view::npos);
+        CHECK(producer2Manager1.find("\"count\":3") != std::string_view::npos);
+        CHECK(producer2Manager1.find("\"total_ns\":603") != std::string_view::npos);
+        CHECK(producer2Manager2.find("\"total_ns\":606") != std::string_view::npos);
+        CHECK(producer2Manager3.find("\"total_ns\":609") != std::string_view::npos);
+        CHECK(producer2Manager4.find("\"total_ns\":612") != std::string_view::npos);
+        CHECK(producer2Manager5.find("\"total_ns\":615") != std::string_view::npos);
+        CHECK(producer2OwnedA.find("\"total_ns\":618") != std::string_view::npos);
+        CHECK(producer2OwnedB.find("\"total_ns\":621") != std::string_view::npos);
         CHECK(producer3.find("\"total_ns\":24") != std::string_view::npos);
         CHECK(producer4.find("\"total_ns\":27") != std::string_view::npos);
         CHECK(producer5.find("\"total_ns\":30") != std::string_view::npos);

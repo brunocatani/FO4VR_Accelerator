@@ -18,6 +18,20 @@ namespace accelerator::verified
     inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_1_VANILLA_TARGET_RVA = 0x2845320;
     inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_CALL_RVA = 0x284EC64;
     inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_VANILLA_TARGET_RVA = 0x2846D60;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_1_RVA = 0x2847897;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_1_VANILLA_TARGET_RVA = 0x290D5C0;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_2_RVA = 0x28478EB;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_2_VANILLA_TARGET_RVA = 0x290DBD0;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_3_RVA = 0x28478FC;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_3_VANILLA_TARGET_RVA = 0x290F740;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_RVA = 0x2847921;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_VANILLA_TARGET_RVA = 0x290D640;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_5_RVA = 0x2847929;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_MANAGER_CALL_5_VANILLA_TARGET_RVA = 0x290D410;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_OWNED_PUBLISH_A_CALL_RVA = 0x2847CE5;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_OWNED_PUBLISH_A_VANILLA_TARGET_RVA = 0x2853CE0;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_OWNED_PUBLISH_B_CALL_RVA = 0x2847DEE;
+    inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_2_OWNED_PUBLISH_B_VANILLA_TARGET_RVA = 0x28BC4B0;
     inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_3_CALL_RVA = 0x284EC73;
     inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_3_VANILLA_TARGET_RVA = 0x284BD00;
     inline constexpr std::uintptr_t RENDER_PRODUCER_GROUP_4_CALL_RVA = 0x284EC82;
@@ -77,6 +91,76 @@ namespace accelerator::verified
     inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_VANILLA_TARGET_PREFIX{
         0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x54, 0x41,
         0x55, 0x41, 0x56, 0x41, 0x57, 0x48, 0x8D, 0xAC
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_1_SUFFIX{
+        0x8B, 0x15, 0xA6, 0xB2, 0xD5, 0x03, 0xB9, 0x01,
+        0x00, 0x00, 0x00, 0x39, 0x0D, 0x5B, 0x85, 0x0D
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_1_VANILLA_TARGET_PREFIX{
+        0x48, 0x89, 0x74, 0x24, 0x18, 0x57, 0x48, 0x83,
+        0xEC, 0x20, 0x33, 0xFF, 0x48, 0x8B, 0xF1, 0x39
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_2_SUFFIX{
+        0x44, 0x38, 0x35, 0x41, 0x41, 0x05, 0x04, 0x74,
+        0x08, 0x48, 0x8B, 0xCF, 0xE8, 0x3F, 0x7E, 0x0C
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_2_VANILLA_TARGET_PREFIX{
+        0x4C, 0x8B, 0xDC, 0x45, 0x89, 0x43, 0x18, 0x55,
+        0x56, 0x41, 0x55, 0x49, 0x8D, 0xAB, 0x38, 0xFB
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_3_SUFFIX{
+        0x44, 0x38, 0x35, 0x98, 0x57, 0x0E, 0x01, 0x44,
+        0x8B, 0x05, 0xB5, 0xE3, 0x03, 0x04, 0x48, 0x8D
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_3_VANILLA_TARGET_PREFIX{
+        0x4C, 0x8B, 0xDC, 0x55, 0x56, 0x41, 0x56, 0x49,
+        0x8D, 0x6B, 0xA1, 0x48, 0x81, 0xEC, 0xC0, 0x00
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_SUFFIX{
+        0x48, 0x8B, 0xCF, 0xE8, 0xE2, 0x5A, 0x0C, 0x00,
+        0x48, 0x8D, 0x55, 0xB8, 0x49, 0x8B, 0xCF, 0x48
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_4_VANILLA_TARGET_PREFIX{
+        0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x74,
+        0x24, 0x18, 0x55, 0x57, 0x41, 0x54, 0x41, 0x56
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_5_SUFFIX{
+        0x48, 0x8D, 0x55, 0xB8, 0x49, 0x8B, 0xCF, 0x48,
+        0x89, 0x7D, 0xB8, 0xE8, 0x82, 0xAF, 0x00, 0x00
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_MANAGER_CALL_5_VANILLA_TARGET_PREFIX{
+        0x48, 0x89, 0x74, 0x24, 0x18, 0x57, 0x48, 0x83,
+        0xEC, 0x20, 0x33, 0xFF, 0x48, 0x8B, 0xF1, 0x39
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_OWNED_PUBLISH_A_SUFFIX{
+        0x45, 0x33, 0xF6, 0xE9, 0x0E, 0x01, 0x00, 0x00,
+        0x48, 0x8B, 0x44, 0x24, 0x58, 0xF3, 0x0F, 0x10
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_OWNED_PUBLISH_A_VANILLA_TARGET_PREFIX{
+        0x48, 0x89, 0x5C, 0x24, 0x08, 0x57, 0x48, 0x83,
+        0xEC, 0x20, 0x48, 0x8D, 0x59, 0x50, 0x48, 0x8B
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_OWNED_PUBLISH_B_SUFFIX{
+        0x48, 0x8D, 0x54, 0x24, 0x41, 0x49, 0x8B, 0xCF,
+        0xE8, 0xC0, 0xBF, 0x00, 0x00, 0x80, 0x3D, 0xBD
+    };
+
+    inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_2_OWNED_PUBLISH_B_VANILLA_TARGET_PREFIX{
+        0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x6C,
+        0x24, 0x10, 0x48, 0x89, 0x74, 0x24, 0x18, 0x48
     };
 
     inline constexpr std::array<std::uint8_t, 16> RENDER_PRODUCER_GROUP_3_SUFFIX{

@@ -22,6 +22,13 @@ namespace accelerator::profiler
         kPrimarySceneBody,
         kProducerGroup1,
         kProducerGroup2,
+        kProducerGroup2ManagerCall1,
+        kProducerGroup2ManagerCall2,
+        kProducerGroup2ManagerCall3,
+        kProducerGroup2ManagerCall4,
+        kProducerGroup2ManagerCall5,
+        kProducerGroup2OwnedPublishA,
+        kProducerGroup2OwnedPublishB,
         kProducerGroup3,
         kProducerGroup4,
         kProducerGroup5,
@@ -30,7 +37,7 @@ namespace accelerator::profiler
     };
 
     // Owned by FO4VR's serialized primary-render role. The role may migrate
-    // between Windows threads across frames, but these eight verified callsites
+    // between Windows threads across frames, but these verified callsites
     // are nested on the same primary-render execution path and do not execute in
     // parallel. No engine pointer or thread identity is retained.
     class RenderProfiler

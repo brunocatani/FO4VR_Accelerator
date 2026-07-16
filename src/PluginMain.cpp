@@ -41,6 +41,20 @@ namespace
             return "render_producer_group_1";
         case Boundary::kProducerGroup2:
             return "render_producer_group_2";
+        case Boundary::kProducerGroup2ManagerCall1:
+            return "render_producer_group_2_manager_call_1";
+        case Boundary::kProducerGroup2ManagerCall2:
+            return "render_producer_group_2_manager_call_2";
+        case Boundary::kProducerGroup2ManagerCall3:
+            return "render_producer_group_2_manager_call_3";
+        case Boundary::kProducerGroup2ManagerCall4:
+            return "render_producer_group_2_manager_call_4";
+        case Boundary::kProducerGroup2ManagerCall5:
+            return "render_producer_group_2_manager_call_5";
+        case Boundary::kProducerGroup2OwnedPublishA:
+            return "render_producer_group_2_owned_publish_a";
+        case Boundary::kProducerGroup2OwnedPublishB:
+            return "render_producer_group_2_owned_publish_b";
         case Boundary::kProducerGroup3:
             return "render_producer_group_3";
         case Boundary::kProducerGroup4:
@@ -190,7 +204,7 @@ extern "C" DLLEXPORT bool F4SEAPI F4SEPlugin_Load(const F4SE::LoadInterface* f4s
             return false;
         }
 
-        F4SE::AllocTrampoline(256);
+        F4SE::AllocTrampoline(512);
         const auto hook = accelerator::hooks::installFrameBoundaryHook();
         if (!hook.installed) {
             accelerator::runtime::getRuntime().emitDiagnostic("frame_hook_disabled", verdictName(hook.inspection.verdict), hook.inspection.currentTarget);
