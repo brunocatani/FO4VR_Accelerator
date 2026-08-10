@@ -8,3 +8,4 @@ out/
 *.rsuser
 *.binlog
 TestResults/
+AGENTS.md
